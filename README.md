@@ -2,7 +2,7 @@
 
 Static web app for dormakaba technicians (security entrances / access control: sensor barriers, turnstiles,
 revolving doors, interlocks). It saves a device's parameter file plus a bilingual (NL/FR) info PDF straight into
-the OneDrive-synced folder `ESC_Share\projecten` on the Windows laptop.
+the SharePoint library TechTip, synced locally as `TechTip - Documenten` or `TechTip - Documents`, under `General\Upload\projecten\param`.
 
 Live (GitHub Pages): https://sealink68.github.io/Paramtool/
 
@@ -13,7 +13,7 @@ Live (GitHub Pages): https://sealink68.github.io/Paramtool/
 
 ## Flow
 1. First start: language (NL/FR), then the technician's first and last name (localStorage; change via ⚙).
-2. Once: pick the root `ESC_Share` and/or `ESA_Share`. The header switch **ESA / ESC** chooses the target and is remembered; each share keeps its own handle. The app creates `projecten\ESC-param` or `projecten\ESA-param`. Every saved file sits flat in that folder (no per-dossier subfolders). After a browser restart, one **Toestaan / Autoriser** button re-grants every stored handle.
+2. Once: pick the TechTip library (`TechTip - Documenten` or `TechTip - Documents`). Sync the General folder or the TechTip library yourself first. The app creates `General\Upload\projecten\param`. ESC and ESA share that folder; the header switch **ESA / ESC** only decides whether the serial and order numbers are required. After a browser restart, one **Toestaan / Autoriser** button re-grants every stored handle.
    The handle is kept in IndexedDB. After a browser restart, click **Toegang tot map hernieuwen / Renouveler l'accès au dossier**.
 3. Form: device family + sub-model (with *Ander… / Autre…* free text), Dossiernummer (ServiceMax), Serienummer,
    Ordernummer, the parameter file (click or drag & drop). Date/time are automatic.
@@ -27,12 +27,12 @@ Live (GitHub Pages): https://sealink68.github.io/Paramtool/
 
 **ESA** lists only ES250 Proline Easy, ES250/130 Proline, ES250/180 Proline, ES250/FST Proline, ES400 Proline and ES500 Proline. **ESC** lists the existing security-entrance models.
 
-**Laatste parameterfile ophalen** starts from one pick of `C:\Users\Public\Documents`. Every program folder that contains `projects` or `Projects` (Pavis3, Pavis96NG, and later ones) is scanned recursively. `Downloads\OSI-param` (not the Downloads folder itself; Chrome blocks that) and `C:\EEPS Files` stay optional extras. `Paramtool_setup.bat` creates `Downloads\OSI-param`. The newest `.xml` / `.prd` / `.dat` / `.kmc` / `.eep` / `.mot` (never `.mhx`) is renamed `Familie_Submodel_Dossier_YYYY-MM-DD_HHMM.ext` and written flat into `projecten\ESC-param` or `projecten\ESA-param`. The original file is never deleted. On iPhone/iPad the same rename is offered via the share sheet or a download; the Chrome-only banner does not block iOS.
+**Laatste parameterfile ophalen** starts from one pick of `C:\Users\Public\Documents`. Every program folder that contains `projects` or `Projects` (Pavis3, Pavis96NG, and later ones) is scanned recursively. `Downloads\OSI-param` (not the Downloads folder itself; Chrome blocks that) and `C:\EEPS Files` stay optional extras. `Paramtool_setup.bat` creates `Downloads\OSI-param`. The newest `.xml` / `.prd` / `.dat` / `.kmc` / `.eep` / `.mot` (never `.mhx`) is renamed `Familie_Submodel_Dossier_YYYY-MM-DD_HHMM.ext` and written flat into `General\Upload\projecten\param`. The original file is never deleted. On iPhone/iPad the same rename is offered via the share sheet or a download; the Chrome-only banner does not block iOS.
 
 Existing dossiers: the search is hidden by default; the 🔍 button **Bestaand dossier zoeken / Rechercher un dossier
 existant** next to the form title opens it (click again, ✕ or Esc closes it). Picking a dossier fills the form.
 
-The ? help also explains, in numbered steps, how to check the OneDrive folder (**Map controleren / Vérifier le dossier**)
+The ? help also explains, in numbered steps, how to check the TechTip folder (**Map controleren / Vérifier le dossier**)
 and how to install the app (**App installeren / Installer l'app**).
 
 ## Desktop app (PWA) and offline use
@@ -52,7 +52,7 @@ built-in Helvetica, so there are no font files and no external URLs at all.
 - Fetch: only same-origin GET requests inside the scope are handled. HTML/JS/CSS/manifest: network-first with a 3 s
   timeout, then the cached copy (updates still arrive online; a slow or missing network never hangs the app).
   Images: cache-first. File System Access and the folder handle in IndexedDB are never touched.
-- UI (`js/offline.js`): an orange **Offline / Hors ligne** badge in the header (tooltip: saving works, OneDrive syncs
+- UI (`js/offline.js`): an orange **Offline / Hors ligne** badge in the header (tooltip: saving works, TechTip syncs
   later), a one-time toast **Klaar voor offline gebruik / Prêt pour une utilisation hors ligne**, and a banner
   **Nieuwe versie beschikbaar – Vernieuwen / Nouvelle version disponible – Actualiser** when a new version is waiting.
   The banner activates it (skipWaiting + reload); with unsaved form data it asks first, and it never reloads during a save.

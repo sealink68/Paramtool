@@ -125,7 +125,7 @@
       mem.wiz.step = "lang"; step = "lang";
     }
     if (step === "role") {
-      $("card").innerHTML = wizFrame(3, 4, '<h2 class="q">' + esc(W("wizRole")) + '</h2><button class="btn pri big" id="roleEsc">ESC<small>ESC_Share</small></button><button class="btn sec big" id="roleEsa">ESA<small>ESA_Share</small></button><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(W("back")) + "</button></div>");
+      $("card").innerHTML = wizFrame(3, 4, '<h2 class="q">' + esc(W("wizRole")) + '</h2><button class="btn pri big" id="roleEsc">ESC</button><button class="btn sec big" id="roleEsa">ESA</button><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(W("back")) + "</button></div>");
       function choose(line) {
         S.line = line; S.roleSet = true; OE.save();
         var nxt = function () { goStep("lang"); };
@@ -156,14 +156,12 @@
       if (ready) h += '<p class="hint" id="shareOk">' + esc(OE.fmt(x.wizShareOk, { s: F.shareName(), p: F.paramDirName() })) + "</p>";
       if (prompt) h += '<p class="hint">' + esc(x.folderRenewP) + '</p><button class="btn pri big" id="renew">' + esc(x.folderRenew) + "</button>";
       h += '<button class="btn ' + (ready || prompt ? "sec" : "pri") + ' big" id="pick">' + esc(OE.fmt(ready || prompt ? x.folderChange : x.folderPick, { s: F.shareName() })) + "</button>";
-      if (F.line() !== "ESA" && !(F._dirs && F._dirs.ESA)) h += '<button class="btn sec big" id="pickOther">' + esc(OE.fmt(x.folderOther, { s: C.SHARES.ESA })) + "</button>";
       if (ready) h += '<div class="btns"><button class="btn pri" id="wizNext">' + esc(x.wizNext) + "</button></div>";
       h += batLink() + '<div id="err"></div><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(x.back) + "</button></div>";
       $("card").innerHTML = wizFrame(4, 4, h);
       function fail(e) { OE.pickerFail(e); }
       function afterShare() { if (F.line() === "ESA") finishWizard(); else goStep("docs"); }
       OE.bind("pick", function () { F.pick().then(function (r) { if (r && r.issue) { SC.setup(); return; } afterShare(); }, fail); });
-      OE.bind("pickOther", function () { F.pick("ESA").then(function () { SC.setup(); }, fail); });
       OE.bind("renew", function () { F.renewAll().then(function () { if (F.state === "granted") afterShare(); else SC.setup(); }, fail); });
       OE.bind("wizNext", afterShare);
       OE.bind("wizBack", function () { goStep("lang"); });
@@ -199,7 +197,7 @@
       h = '<div class="narrow"><h2 class="q">⚠️ ' + x.unsupH + '</h2><div class="err" id="unsup">' + esc(x.unsupP) + "</div></div>";
       $("card").innerHTML = h; return;
     }
-    var other = F.line() === "ESA" ? "ESC" : "ESA", pName = F.paramDirName();
+    var pName = F.paramDirName();
     h = '<div class="narrow"><h2 class="q">' + x.folderH + '</h2><p class="hint" id="shareNow" style="margin-top:-8px">' + esc(OE.fmt(x.shareNow, { s: F.shareName(), p: pName })) + '</p><p class="hint" id="shareHint">' + esc(OE.fmt(x.hintShare, { s: F.shareName() })) + "</p><p class=\"hint\">" + esc(OE.fmt(x.folderP, { s: F.shareName(), p: pName })) + "</p>";
     if (F.issue && F.issue.code === "share") h += '<div class="err" id="pickWarn">' + esc(issueText(F.issue)) + "</div>";
     if (F.picked) h += '<div class="wosel"><div><small>' + x.folderNow + '</small><b id="fname">📁 ' + esc(F.picked.name) + "</b>" +
@@ -207,12 +205,10 @@
     if (st === "prompt") h += '<p class="hint">' + x.folderRenewP + '</p><button class="btn pri big" id="renew">' + x.folderRenew + "</button>";
     if (st === "granted") h += '<button class="btn ok big" id="cont">' + x.folderOk + " ›</button>";
     h += '<button class="btn ' + (st === "none" ? "pri" : "sec") + ' big" id="pick">' + esc(OE.fmt(F.picked ? x.folderChange : x.folderPick, { s: F.shareName() })) + "</button>";
-    if (!(F._dirs && F._dirs[other])) h += '<button class="btn sec big" id="pickOther">' + esc(OE.fmt(x.folderOther, { s: C.SHARES[other] })) + "</button>";
     h += '<div id="err"></div></div>';
     $("card").innerHTML = h;
     function fail(e) { OE.pickerFail(e); }
     OE.bind("pick", function () { F.pick().then(function (r) { if (r && r.issue) { SC.folder(); return; } OE.go("form"); }, fail); });
-    OE.bind("pickOther", function () { F.pick(other).then(function () { SC.folder(); }, fail); });
     OE.bind("renew", function () { F.renewAll().then(function () { if (F.state === "granted") OE.go("form"); else SC.folder(); }, fail); });
     OE.bind("cont", function () { OE.go("form"); });
   };
@@ -619,7 +615,7 @@
       .then(function () { OE.busy = false; r.folder = F.label(); mem.result = r; mem.sel = null; mem.dq = ""; OE.rescan(); OE.go("result"); })
       .catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
-  /* iPhone/iPad: no directory handle. Rename in memory, then share sheet or download into OneDrive. */
+  /* iPhone/iPad: no directory handle. Rename in memory, then share sheet or download into TechTip. */
   function doSaveIos(x, f, fn, sn, now, pname) {
     var b = $("save"), S = OE.S, info = subInfo(f), img = info && info.img, example = !!(info && info.example);
     b.disabled = true; b.textContent = x.saving; OE.busy = true;
@@ -630,7 +626,7 @@
       var pdfName = OE.fs.pdfName(fn, sn, f.dossier);
       mem.shareFiles = [new File([f.file], pname, { type: f.file.type || "application/octet-stream" }), new File([blob], pdfName, { type: "application/pdf" })];
       OE.busy = false;
-      mem.result = { pname: pname, pdfName: pdfName, deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.shareName() + "\\projecten\\" + OE.fs.paramDirName() };
+      mem.result = { pname: pname, pdfName: pdfName, deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.shareName() + "\\General\\Upload\\projecten\\" + OE.fs.paramDirName() };
       mem.sel = null; OE.go("result");
     }).catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }

@@ -7,8 +7,8 @@ echo NL: Mappen klaarzetten en snelkoppeling maken. Geen installatie, geen behee
 echo FR: Préparation des dossiers et du raccourci. Aucune installation, pas de droits administrateur.
 echo.
 
-call :tree "%OneDriveCommercial%"
-call :tree "%USERPROFILE%\OneDrive - dormakaba Group"
+call :tree "%USERPROFILE%\dormakaba Group\TechTip - Documenten"
+call :tree "%USERPROFILE%\dormakaba Group\TechTip - Documents"
 if not exist "%USERPROFILE%\Downloads\OSI-param" mkdir "%USERPROFILE%\Downloads\OSI-param"
 echo NL: Downloads\OSI-param klaar — %USERPROFILE%\Downloads\OSI-param
 echo FR: Downloads\OSI-param prêt — %USERPROFILE%\Downloads\OSI-param
@@ -42,10 +42,7 @@ exit /b 0
 set "BASE=%~1"
 if "%BASE%"=="" goto :eof
 if not exist "%BASE%" goto :eof
-if exist "%BASE%\ESC_Share" mkdir "%BASE%\ESC_Share\projecten\ESC-param" 2>nul
-if exist "%BASE%\ESC_Share" echo NL: ESC_Share\projecten\ESC-param klaar — %BASE%
-if exist "%BASE%\ESC_Share" echo FR: ESC_Share\projecten\ESC-param prêt — %BASE%
-if exist "%BASE%\ESA_Share" mkdir "%BASE%\ESA_Share\projecten\ESA-param" 2>nul
-if exist "%BASE%\ESA_Share" echo NL: ESA_Share\projecten\ESA-param klaar — %BASE%
-if exist "%BASE%\ESA_Share" echo FR: ESA_Share\projecten\ESA-param prêt — %BASE%
+if not exist "%BASE%\General\Upload\projecten\param" mkdir "%BASE%\General\Upload\projecten\param"
+echo NL: General\Upload\projecten\param klaar — %BASE%
+echo FR: General\Upload\projecten\param prêt — %BASE%
 goto :eof

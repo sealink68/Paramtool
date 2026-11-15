@@ -9,31 +9,30 @@
     return h.queryPermission(o).then(function (p) { return p === "granted" || !ask ? p : h.requestPermission(o); });
   }
   F.line = function () { return OE.S && OE.S.line === "ESA" ? "ESA" : "ESC"; };
-  F.shareName = function () { return (C.SHARES && C.SHARES[F.line()]) || "ESC_Share"; };
-  F.paramDirName = function (line) { var k = line || F.line(); return (C.PARAM_DIRS && C.PARAM_DIRS[k]) || "ESC-param"; };
-  /* Share root -> projecten/<ESC-param|ESA-param>, created if missing. F.root is that flat param folder. */
-  function ensureShare(h, line) {
-    var name = F.paramDirName(line);
-    return h.getDirectoryHandle(C.SUBDIR, { create: true }).then(function (proj) {
-      return proj.getDirectoryHandle(name, { create: true });
-    });
+  F.shareNames = function () { return (C.SHARE_NAMES && C.SHARE_NAMES.length) ? C.SHARE_NAMES : ["TechTip - Documenten", "TechTip - Documents"]; };
+  F.isShareName = function (name) { return F.shareNames().indexOf(name) >= 0; };
+  F.shareName = function () { return (F.picked && F.isShareName(F.picked.name) && F.picked.name) || F.shareNames()[0]; };
+  F.paramDirName = function () { return C.PARAM_DIR || "param"; };
+  /* Library root -> General\Upload\projecten\param. ESA and ESC share this folder. F.root is param. */
+  function ensureShare(h) {
+    var steps = (C.UPLOAD || ["General", "Upload"]).concat([C.SUBDIR, F.paramDirName()]);
+    return steps.reduce(function (p, name) {
+      return p.then(function (dir) { return dir.getDirectoryHandle(name, { create: true }); });
+    }, Promise.resolve(h));
   }
   function useHandle(h) {
     F.picked = h;
-    return ensureShare(h, F.line()).then(function (param) { F.root = param; F.state = "granted"; return param; });
+    return ensureShare(h).then(function (param) { F.root = param; F.state = "granted"; return param; });
   }
   F.ensureAllShares = function () {
-    var map = F._dirs || {}, jobs = [];
-    ["ESC", "ESA"].forEach(function (line) {
-      if (!map[line]) return;
-      jobs.push(perm(map[line], false).then(function (p) { return p === "granted" ? ensureShare(map[line], line) : null; }).catch(function () {}));
-    });
-    return Promise.all(jobs);
+    var h = F._dirs && F._dirs.TechTip;
+    if (!h) return Promise.resolve();
+    return perm(h, false).then(function (p) { return p === "granted" ? ensureShare(h) : null; }).catch(function () {});
   };
   function saveDirs(map) {
     F._dirs = map || {};
     var jobs = [OE.idbSet("dirs", F._dirs).catch(function () {})];
-    if (F._dirs.ESC) jobs.push(OE.idbSet("dir", F._dirs.ESC).catch(function () {}));
+    if (F._dirs.TechTip) jobs.push(OE.idbSet("dir", F._dirs.TechTip).catch(function () {}));
     return Promise.all(jobs);
   }
   F.bindLine = function () {
@@ -41,11 +40,11 @@
     if (!F.supported()) { F.state = "unsupported"; return Promise.resolve(F.state); }
     return OE.idbGet("dirs").then(function (map) {
       map = map || {};
-      if (map.ESC) return map;
-      return OE.idbGet("dir").then(function (h) { if (h) map.ESC = h; return map; });
+      if (map.TechTip && F.isShareName(map.TechTip.name)) return map;
+      return OE.idbGet("dir").then(function (h) { if (h && F.isShareName(h.name)) map.TechTip = h; return map; });
     }).then(function (map) {
       F._dirs = map || {};
-      var h = F._dirs[F.line()];
+      var h = F._dirs.TechTip;
       if (!h) { F.picked = null; F.root = null; F.state = "none"; return F.state; }
       F.picked = h;
       return perm(h, false).then(function (p) {
@@ -64,27 +63,24 @@
       throw e;
     });
   }
-  F.shareStart = function (which) {
-    var map = F._dirs || {}, other = which === "ESA" ? map.ESC : map.ESA;
-    return other || map[which] || "documents";
+  F.shareStart = function () {
+    var map = F._dirs || {};
+    return map.TechTip || "documents";
   };
-  F.pick = function (line) { // must run inside a user gesture; line defaults to the active ESA/ESC switch
-    var which = line === "ESA" || line === "ESC" ? line : F.line();
-    var id = which === "ESA" ? "esa-share" : "esc-share";
-    return openPicker({ id: id, mode: "readwrite", startIn: F.shareStart(which) }).then(function (h) {
+  F.pick = function () { // must run inside a user gesture. One TechTip library for ESC and ESA.
+    return openPicker({ id: "techtip", mode: "readwrite", startIn: F.shareStart() }).then(function (h) {
       return perm(h, true).then(function (p) {
         if (p !== "granted") throw new Error("denied");
-        var map = F._dirs || {}; map[which] = h;
-        var issue = h.name !== C.SHARES[which] ? { code: "share", got: h.name, expect: C.SHARES[which] } : null;
+        var map = F._dirs || {}; map.TechTip = h;
+        var issue = F.isShareName(h.name) ? null : { code: "share", got: h.name };
         F.issue = issue;
-        return saveDirs(map).then(function () { return which === F.line() ? useHandle(h) : ensureShare(h, which); }).then(function () { return { handle: h, issue: issue }; });
+        return saveDirs(map).then(function () { return useHandle(h); }).then(function () { return { handle: h, issue: issue }; });
       });
     });
   };
   F.storedHandles = function () {
     var list = [], map = F._dirs || {};
-    if (map.ESC) list.push(map.ESC);
-    if (map.ESA) list.push(map.ESA);
+    if (map.TechTip) list.push(map.TechTip);
     (F.sources || []).forEach(function (s) { if (s.handle) list.push(s.handle); });
     return list;
   };
@@ -106,7 +102,7 @@
   };
   F.label = function () {
     if (!F.picked) return "";
-    return F.shareName() + "\\" + C.SUBDIR + "\\" + F.paramDirName();
+    return F.shareName() + "\\General\\Upload\\" + C.SUBDIR + "\\" + F.paramDirName();
   };
   /* Last source directory a parameter file was taken from, per ESA/ESC line. */
   F.lastByLine = { ESC: null, ESA: null };

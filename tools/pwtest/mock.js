@@ -18,11 +18,12 @@
     var name = parts[parts.length - 1];
     d.c[name] = new Fil(name, "x".repeat(size || 10), Date.now() - (ageMin || 0) * 60000);
   }
-  var root = new Dir("ESC_Share");
-  var esa = new Dir("ESA_Share");
-  if (cfg.params) { var p=root.c.projecten=new Dir("projecten"); var e=p.c["ESC-param"]=new Dir("ESC-param");
-    cfg.params.forEach(function(f){ e.c[f[0]]=new Fil(f[0], "x".repeat(f[2]||10), Date.now()-f[1]*60000); }); }
-  if (cfg.sub && root.c.projecten && root.c.projecten.c["ESC-param"]) { root.c.projecten.c["ESC-param"].c.sub = new Dir("sub"); root.c.projecten.c["ESC-param"].c.sub.c["in.xml"]=new Fil("in.xml","a",Date.now()); }
+  var root = new Dir("TechTip - Documenten");
+  if (cfg.params) {
+    var g=root.c.General=new Dir("General"); var u=g.c.Upload=new Dir("Upload");
+    var p=u.c.projecten=new Dir("projecten"); var e=p.c.param=new Dir("param");
+    cfg.params.forEach(function(f){ e.c[f[0]]=new Fil(f[0], "x".repeat(f[2]||10), Date.now()-f[1]*60000); });
+  }
   var srcDirs = {};
   var docs = new Dir("Documents");
   function dirName(key) { return key === "downloads" ? "OSI-param" : key === "eeps" ? "EEPS Files" : key === "docs" ? "Documents" : key; }
@@ -41,7 +42,7 @@
   }
   if (cfg.docsPaths) cfg.docsPaths.forEach(function(f){ addFile(docs, f[0], f[1], f[2]); });
   if (cfg.params || (cfg.sources && (cfg.sources.pavis3 || cfg.sources.pavis96)) || cfg.docsPaths) srcDirs.docs = docs;
-  window.__root = root; window.__roots = { ESC: root, ESA: esa }; window.__sources = srcDirs;
+  window.__root = root; window.__roots = { TechTip: root }; window.__sources = srcDirs;
   window.showDirectoryPicker = function(opts){
     var id = (opts && opts.id) || "";
     window.__log.push("start:" + (opts && opts.startIn ? (typeof opts.startIn === "string" ? opts.startIn : "handle") : ""));
@@ -51,10 +52,9 @@
       if (!srcDirs[key]) srcDirs[key] = new Dir(dirName(key));
       return Promise.resolve(srcDirs[key]);
     }
-    if (id === "esc-share" && sessionStorage.getItem("badShare") === "1") { sessionStorage.removeItem("badShare"); window.__log.push("picker"); return Promise.resolve(new Dir("NotAShare")); }
+    if (id === "techtip" && sessionStorage.getItem("badShare") === "1") { sessionStorage.removeItem("badShare"); window.__log.push("picker"); window.__log.push("picker:" + id); return Promise.resolve(new Dir("NotAShare")); }
     window.__log.push("picker");
     window.__log.push("picker:" + id);
-    if (id === "esa-share") return Promise.resolve(esa);
     return Promise.resolve(root);
   };
   var store = {}; if (sessionStorage.getItem("dirPicked")) store.dir = root;
