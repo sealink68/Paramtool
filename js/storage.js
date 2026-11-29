@@ -7,11 +7,11 @@
     var named = !!(s.lang && s.tech && s.tech.first && s.tech.last);
     var line = s.line === "ESA" || s.line === "ESC" ? s.line : ((OE.ios && OE.ios()) ? "ESA" : "ESC");
     return { lang: s.lang || "", tech: s.tech || { first: "", last: "" }, screen: s.screen || "form", line: line,
-      setupDone: s.setupDone != null ? !!s.setupDone : named, roleSet: !!s.roleSet, srcOpen: !!s.srcOpen };
+      setupDone: s.setupDone != null ? !!s.setupDone : named, roleSet: !!s.roleSet, srcOpen: !!s.srcOpen, winBase: s.winBase || "" };
   };
   OE.save = function () {
     var S = OE.S;
-    try { localStorage.setItem(KEY, JSON.stringify({ lang: S.lang, tech: S.tech, screen: S.screen === "result" ? "form" : S.screen, line: S.line === "ESA" ? "ESA" : "ESC", setupDone: !!S.setupDone, roleSet: !!S.roleSet, srcOpen: !!S.srcOpen })); } catch (e) {}
+    try { localStorage.setItem(KEY, JSON.stringify({ lang: S.lang, tech: S.tech, screen: S.screen === "result" ? "form" : S.screen, line: S.line === "ESA" ? "ESA" : "ESC", setupDone: !!S.setupDone, roleSet: !!S.roleSet, srcOpen: !!S.srcOpen, winBase: S.winBase || "" })); } catch (e) {}
   };
   OE.needsSetup = function () { return !!(OE._setupRedo || !(OE.S && OE.S.setupDone)); };
   function db() {

@@ -220,11 +220,15 @@
       "<li><span><b>" + x.setName + "</b>" + esc(S.tech.first + " " + S.tech.last) + '</span><button class="edit" id="eName">' + x.edit + "</button></li>" +
       "<li><span><b>" + x.setFolder + "</b>" + esc(OE.fs.label() || x.none) + '</span><button class="edit" id="eDir">' + x.edit + "</button></li>" +
       "<li><span><b>" + x.setLang + "</b>" + (S.lang === "fr" ? "Français" : "Nederlands") + '</span><button class="edit" id="eLang">' + x.edit + "</button></li>" +
+      '<li class="winrow"><span><b>' + x.setWin + '</b><input id="winBase" spellcheck="false" autocomplete="off" placeholder="' + esc(x.setWinPh) + '" value="' + esc(S.winBase || "") + '"><small class="hint">' + esc(x.setWinHint) + '</small><small class="hint" id="winPrev"></small></span></li>' +
       "<li><span><b>" + x.wizRedo + "</b></span><button class=\"edit\" id=\"reSetup\">" + x.wizRedo + "</button></li></ul>" +
       '<div class="btns"><button class="btn pri" id="bk">‹ ' + x.back + "</button></div></div>";
     OE.bind("eName", function () { OE.go("tech"); });
     OE.bind("eDir", function () { OE.go("folder"); });
     OE.bind("eLang", function () { S.lang = S.lang === "fr" ? "nl" : "fr"; OE.save(); OE.render(1); });
+    function showWin() { var p = $("winPrev"); if (p) p.textContent = OE.fs.winFolder(); }
+    showWin();
+    $("winBase").oninput = function () { S.winBase = this.value; OE.save(); showWin(); };
     OE.bind("reSetup", function () { OE.redoSetup(); });
     OE.bind("bk", function () { OE.go("form", -1); });
   };
@@ -371,11 +375,31 @@
     var fi = $("file"); if (fi) try { $("drop").focus(); } catch (e) {}
   }
   function resetForm() { iosStandardLine(); mem.form = blank(); mem.sel = null; mem.dq = ""; if (OE.hdr) OE.hdr(); SC.form(); try { $("dos").focus(); } catch (e) {} }
+  /* Clickable Windows path. The visible file name stays in its own span so tests can read just the name. */
+  function copyBtn(text, html, attrs) {
+    return '<button type="button" class="copyp" data-copy="' + esc(text) + '" title="' + esc(OE.t().copyTip) + '"' + (attrs || "") + '><span class="copyi" aria-hidden="true">⧉</span>' + html + "</button>";
+  }
+  function folderCopy(id) {
+    var folder = OE.fs.winFolder();
+    return copyBtn(folder, esc(folder), id ? ' id="' + id + '"' : "");
+  }
+  function fileCopy(id, name) {
+    var full = OE.fs.winFile(name);
+    return copyBtn(full, '<span class="copydir">' + esc(OE.fs.winFolder() + "\\") + '</span><span id="' + id + '">' + esc(name) + "</span>");
+  }
+  function winNote(x) { return OE.fs.winReady() ? "" : '<p class="hint" id="winHint">' + esc(x.winHint) + "</p>"; }
+  function bindCopy(root) {
+    if (!root) return;
+    [].forEach.call(root.querySelectorAll(".copyp"), function (b) {
+      b.onclick = function () { var t = b.getAttribute("data-copy") || ""; if (t) OE.copyText(t); };
+    });
+  }
   /* Parameter files grouped per extension, newest of each group marked active. */
   function groupedHtml(x, files, bold) {
     return OE.fs.groups(files).map(function (g) {
       return '<div class="xg"><span class="xgh">' + esc(g.ext || x.noExt) + ' <small>(' + g.files.length + "/" + C.KEEP + ')</small></span><ul class="res">' + g.files.map(function (f, i) {
-        return "<li>" + (i === 0 ? '<span class="badge g">' + x.active + "</span> " : "") + (bold ? "<b>" + esc(f.name) + "</b>" : esc(f.name)) + "<em>" + OE.stampHuman(f.stamp) + "</em></li>"; }).join("") + "</ul></div>";
+        var name = bold ? copyBtn(OE.fs.winFile(f.name), "<b>" + esc(f.name) + "</b>") : esc(f.name);
+        return "<li>" + (i === 0 ? '<span class="badge g">' + x.active + "</span> " : "") + name + "<em>" + OE.stampHuman(f.stamp) + "</em></li>"; }).join("") + "</ul></div>";
     }).join("");
   }
   OE.groupedHtml = groupedHtml;
@@ -432,8 +456,22 @@
       if (img) cap = (info ? esc(info.id) : esc(f.fam)) + (ex ? ' <em class="ex">' + x.exampleImg + "</em>" : "");
       $("prod").innerHTML = img ? '<img id="prodImg" src="' + esc(modelSrc(img)) + '" alt="' + esc(info ? info.id : f.fam) + '"><figcaption>' + cap + (info && info.desc ? '<small class="desc" id="prodDesc">' + esc(descOf(info)) + "</small>" : "") + "</figcaption>"
         : '<div class="noimg">' + (f.fam ? x.noImg : "") + "</div>";
-      var fn = famName(f), sn = subName(f);
-      $("pathP").innerHTML = fn && d ? "📁 " + esc(OE.fs.label()) + (sn && f.file ? "<br>📄 " + esc(OE.fs.paramName(fn, sn, f.dossier, new Date(), f.file.name)) : "") : "";
+      var fn = famName(f), sn = subName(f), rulesNow = OE.productRules(f), path = "";
+      if (fn && d) {
+        var folder = OE.fs.winFolder();
+        path = "📁 " + copyBtn(folder, esc(folder), ' id="pathFolder"');
+        if (sn && f.file && rulesNow.file) {
+          var preview = OE.fs.winFile(OE.fs.paramName(fn, sn, f.dossier, new Date(), f.file.name));
+          path += "<br>📄 " + copyBtn(preview, esc(preview), ' id="pathFile"');
+        } else if (sn && !rulesNow.file) {
+          var pdfPath = OE.fs.winFile(OE.fs.pdfName(fn, sn, f.dossier));
+          var metaPath = OE.fs.winFile(OE.fs.metaName(fn, sn, f.dossier));
+          path += "<br>📄 " + copyBtn(pdfPath, esc(pdfPath), ' id="pathFile"');
+          path += "<br>📄 " + copyBtn(metaPath, esc(metaPath));
+        }
+        if (!OE.fs.winReady()) path += '<span class="hint" id="winHint">' + esc(x.winHint) + "</span>";
+      }
+      $("pathP").innerHTML = path; bindCopy($("pathP"));
       if ($("file") && OE.fs.extList) $("file").accept = OE.fs.extList(f).join(",");
       if ($("fileT")) $("fileT").innerHTML = f.file ? "📎 <b>" + esc(f.file.name) + "</b> (" + Math.max(1, Math.round(f.file.size / 1024)) + " kB)" : (OE.fs.state === "ios" ? x.iosPick : x.fileDrop);
     }
@@ -633,7 +671,7 @@
         })
       : start.then(function () { return []; });
     chain.then(function (files) {
-        r.files = files; r.pdfName = F.pdfName(fn, sn, f.dossier);
+        r.files = files; r.pdfName = F.pdfName(fn, sn, f.dossier); r.metaName = F.metaName(fn, sn, f.dossier);
         var meta = { app: C.APP, family: fn, submodel: sn, dossier: OE.safeName(f.dossier), dossierInput: f.dossier,
           technician: S.tech.first + " " + S.tech.last, updated: now.toISOString(), updatedHuman: OE.human(now), pdf: r.pdfName, files: files };
         if (rules.serial) meta.serial = f.serial.trim();
@@ -646,7 +684,7 @@
         });
       })
       .then(function () { if (!rules.file) return; return F.storeParam(pname, f.file).then(function () { r.paramCopy = pname; }); })
-      .then(function () { OE.busy = false; r.folder = F.label(); mem.result = r; mem.sel = null; mem.dq = ""; OE.rescan(); OE.go("result"); })
+      .then(function () { OE.busy = false; r.folder = F.winFolder(); mem.result = r; mem.sel = null; mem.dq = ""; OE.rescan(); OE.go("result"); })
       .catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
   /* iPhone/iPad: no directory handle. Rename in memory, then share sheet or download into TechTip.
@@ -663,7 +701,7 @@
       var pdfFile = new File([blob], pdfName, { type: "application/pdf" });
       mem.shareFiles = rules.file ? [new File([f.file], pname, { type: f.file.type || "application/octet-stream" }), pdfFile] : [pdfFile];
       OE.busy = false;
-      mem.result = { pname: rules.file ? pname : "", pdfName: pdfName, deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.shareName() + "\\General\\Upload\\projecten\\" + OE.fs.paramDirName() };
+      mem.result = { pname: rules.file ? pname : "", pdfName: pdfName, metaName: OE.fs.metaName(fn, sn, f.dossier), deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.winFolder() };
       mem.sel = null; OE.go("result");
     }).catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
@@ -673,18 +711,19 @@
     var x = OE.t(), r = mem.result;
     if (!r) { OE.go("form"); return; }
     var h = '<div class="check">✓</div><h2 class="q center">' + x.resH + '</h2><ul class="list" id="res">' +
-      "<li><span><b>" + x.resFolder + "</b>📁 " + esc(r.folder) + "</span></li>" +
-      (r.pname ? "<li><span><b>" + x.resFile + '</b><span id="rFile">' + esc(r.pname) + "</span>" + (r.overwrote ? '<em class="hint">' + x.resOver + "</em>" : "") + "</span></li>" : "") +
-      "<li><span><b>" + x.resPdf + '</b><span id="rPdf">' + esc(r.pdfName) + "</span></span></li>" +
-      "<li><span><b>" + x.resMeta + "</b>" + esc(C.META) + "</span></li>" +
-      (r.paramCopy ? "<li><span><b>" + esc(OE.fmt(x.resParam, { p: OE.fs.paramDirName() })) + "</b><span id=\"rParam\">" + esc(r.paramCopy) + "</span></span></li>" : "") +
+      "<li><span><b>" + x.resFolder + "</b>📁 " + folderCopy("rFolder") + "</span></li>" +
+      (r.pname ? "<li><span><b>" + x.resFile + "</b>" + fileCopy("rFile", r.pname) + (r.overwrote ? '<em class="hint">' + x.resOver + "</em>" : "") + "</span></li>" : "") +
+      "<li><span><b>" + x.resPdf + "</b>" + fileCopy("rPdf", r.pdfName) + "</span></li>" +
+      "<li><span><b>" + x.resMeta + "</b>" + fileCopy("rMeta", r.metaName || C.META) + "</span></li>" +
+      (r.paramCopy ? "<li><span><b>" + esc(OE.fmt(x.resParam, { p: OE.fs.paramDirName() })) + "</b>" + fileCopy("rParam", r.paramCopy) + "</span></li>" : "") +
       (r.ios && r.pname ? '<li><span><p class="ioshint" id="iosHint">' + esc(OE.fmt(x.iosHint, { s: OE.fs.shareName() })) + "</p></span></li>" : "") +
       (r.deleted.length ? '<li class="del"><span><b>' + x.resDel + '</b><span id="rDel">🗑 ' + r.deleted.map(esc).join("<br>🗑 ") + "</span></span></li>" : "") +
-      "</ul>" + ((r.files && r.files.length) ? '<h3 class="sub">' + x.resList + '</h3><div id="rList">' + groupedHtml(x, r.files, true) + "</div>" : "") +
+      "</ul>" + winNote(x) + ((r.files && r.files.length) ? '<h3 class="sub">' + x.resList + '</h3><div id="rList">' + groupedHtml(x, r.files, true) + "</div>" : "") +
       '<div class="btns"><button class="btn sec" id="newD">' + x.newDev + '</button>' +
       (r.ios ? (r.pname ? '<a class="btn sec" id="iosFileDl">' + x.iosDown + "</a>" : "") + '<a class="btn sec" id="iosPdfDl">' + x.iosPdf + "</a>" + (navigator.share ? '<button class="btn pri" id="iosShare">' + x.iosShare + "</button>" : "") : "") +
       '<button class="btn pri" id="openP">' + x.openPdf + "</button></div>";
     $("card").innerHTML = h;
+    bindCopy($("card"));
     OE.bind("newD", function () { iosStandardLine(); mem.form = blank(); mem.result = null; mem.sel = null; mem.srchOpen = false; OE.go("form", -1); });
     OE.bind("openP", function () { if (!mem.pdfBlob) return; var u = URL.createObjectURL(mem.pdfBlob); window.open(u, "_blank"); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); });
     if (r.ios && mem.shareFiles) {

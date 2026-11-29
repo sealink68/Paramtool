@@ -131,4 +131,25 @@
     document.addEventListener("keydown", key);
     setTimeout(function () { try { OE.$("hlpx").focus(); } catch (e) {} }, 30);
   };
+  /* Copy a Windows path. Clipboard API first, then a hidden textarea. */
+  OE.copyText = function (text) {
+    function done() { OE.toast(OE.t().copied); }
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.top = "0"; ta.style.left = "-9999px";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  };
+  OE.toast = function (msg) {
+    var t = document.getElementById("toast");
+    if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(OE._toastT);
+    OE._toastT = setTimeout(function () { t.hidden = true; }, 1600);
+  };
 })(window.OE);
