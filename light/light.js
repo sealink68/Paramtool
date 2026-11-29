@@ -20,8 +20,15 @@
       example: "Photo d'exemple de la famille", noImg: "Pas d'image pour ce choix"
     }
   };
-  var lang = "nl", line = "";
-  try { if (localStorage.getItem(KEY) === "fr") lang = "fr"; } catch (e) {}
+  var lang = "nl", line = "", langChosen = false;
+  try {
+    var savedLang = localStorage.getItem(KEY);
+    if (savedLang === "fr" || savedLang === "nl") { lang = savedLang; langChosen = true; }
+  } catch (e) {}
+  if (!langChosen && window.TechSetup && TechSetup.read) {
+    var ts = TechSetup.read();
+    if (ts && (ts.lang === "nl" || ts.lang === "fr")) lang = ts.lang;
+  }
   function x() { return T[lang] || T.nl; }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }

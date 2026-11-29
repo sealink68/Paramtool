@@ -60,7 +60,7 @@
     if (!(S.tech && S.tech.first)) return "first";
     if (!S.tech.last) return "last";
     if (!S.roleSet) {
-      if (OE.ios && OE.ios()) { S.line = "ESA"; S.roleSet = true; OE.save(); }
+      if (OE.ios && OE.ios()) { if (!OE._fromTechType) S.line = "ESA"; S.roleSet = true; OE.save(); }
       else return "role";
     }
     if (!S.lang) return "lang";
@@ -125,7 +125,8 @@
       mem.wiz.step = "lang"; step = "lang";
     }
     if (step === "role") {
-      $("card").innerHTML = wizFrame(3, 4, '<h2 class="q">' + esc(W("wizRole")) + '</h2><button class="btn pri big" id="roleEsc">ESC</button><button class="btn sec big" id="roleEsa">ESA</button><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(W("back")) + "</button></div>");
+      var esaOn = S.line === "ESA";
+      $("card").innerHTML = wizFrame(3, 4, '<h2 class="q">' + esc(W("wizRole")) + '</h2><button class="btn ' + (esaOn ? "sec" : "pri") + ' big" id="roleEsc" aria-pressed="' + (esaOn ? "false" : "true") + '">ESC</button><button class="btn ' + (esaOn ? "pri" : "sec") + ' big" id="roleEsa" aria-pressed="' + (esaOn ? "true" : "false") + '">ESA</button><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(W("back")) + "</button></div>");
       function choose(line) {
         S.line = line; S.roleSet = true; OE.save();
         var nxt = function () { goStep("lang"); };
@@ -213,6 +214,15 @@
     OE.bind("cont", function () { OE.go("form"); });
   };
 
+  function techRows(x) {
+    var t = null;
+    try { t = window.TechSetup && TechSetup.read ? TechSetup.read() : null; } catch (e) {}
+    if (!t) return '<li id="techData"><span><b>' + x.techData + "</b>" + esc(x.techNone) + "</span></li>";
+    function row(id, label, val) { return '<li><span><b>' + label + '</b><span id="' + id + '">' + esc(val || x.none) + "</span></span></li>"; }
+    return '<li id="techData"><span><b>' + x.techData + '</b></span><button type="button" class="edit" id="techClear">' + x.techClear + "</button></li>" +
+      row("techName", x.techName, t.name) + row("techEmail", x.techMail, t.email) + row("techPc", x.techPc, t.pc) +
+      row("techPath", x.techPath, t.techtipPath || t.profile) + row("techType", x.techKind, t.techType) + row("techDate", x.techDate, t.setupDate);
+  }
   /* ---------- settings ---------- */
   SC.settings = function () {
     var x = OE.t(), S = OE.S;
@@ -221,6 +231,7 @@
       "<li><span><b>" + x.setFolder + "</b>" + esc(OE.fs.label() || x.none) + '</span><button class="edit" id="eDir">' + x.edit + "</button></li>" +
       "<li><span><b>" + x.setLang + "</b>" + (S.lang === "fr" ? "Français" : "Nederlands") + '</span><button class="edit" id="eLang">' + x.edit + "</button></li>" +
       '<li class="winrow"><span><b>' + x.setWin + '</b><input id="winBase" spellcheck="false" autocomplete="off" placeholder="' + esc(x.setWinPh) + '" value="' + esc(S.winBase || "") + '"><small class="hint">' + esc(x.setWinHint) + '</small><small class="hint" id="winPrev"></small></span></li>' +
+      techRows(x) +
       "<li><span><b>" + x.wizRedo + "</b></span><button class=\"edit\" id=\"reSetup\">" + x.wizRedo + "</button></li></ul>" +
       '<div class="btns"><button class="btn pri" id="bk">‹ ' + x.back + "</button></div></div>";
     OE.bind("eName", function () { OE.go("tech"); });
@@ -229,6 +240,7 @@
     function showWin() { var p = $("winPrev"); if (p) p.textContent = OE.fs.winFolder(); }
     showWin();
     $("winBase").oninput = function () { S.winBase = this.value; OE.save(); showWin(); };
+    OE.bind("techClear", function () { if (window.TechSetup) TechSetup.clear(); OE._fromTechType = false; SC.settings(); });
     OE.bind("reSetup", function () { OE.redoSetup(); });
     OE.bind("bk", function () { OE.go("form", -1); });
   };

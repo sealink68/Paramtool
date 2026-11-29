@@ -105,20 +105,34 @@
     return F.shareName() + "\\General\\Upload\\" + C.SUBDIR + "\\" + F.paramDirName();
   };
   /* The File System Access API only returns the picked folder's name, never C:\Users\….
-     The synced library is "TechTip - Documenten" on every PC language. A plain Windows
-     user name becomes C:\Users\<name>\dormakaba Group\TechTip - Documenten. A value that
-     already contains a slash is the base folder itself. Empty uses %USERPROFILE%. */
-  F.winReady = function () { return !!(OE.S && String(OE.S.winBase || "").trim()); };
-  F.winBase = function () {
-    var lib = "TechTip - Documenten";
+     Priority: manual ⚙ Windows-pad, then TechSetup techtipPath, then profile + the
+     synced library "TechTip - Documenten", and only then %USERPROFILE%. */
+  function techInfo() {
+    try { return window.TechSetup && TechSetup.read ? TechSetup.read() : null; } catch (e) { return null; }
+  }
+  function manualBase() {
     var raw = OE.S && OE.S.winBase != null ? String(OE.S.winBase).trim() : "";
-    if (!raw) return "%USERPROFILE%\\dormakaba Group\\" + lib;
+    if (!raw) return "";
+    var lib = "TechTip - Documenten";
     raw = raw.replace(/\//g, "\\").replace(/\\+$/g, "");
     if (raw.indexOf("\\") < 0 && raw.indexOf(":") < 0 && raw.charAt(0) !== "%") {
       raw = raw.replace(/[\\/:*?"<>|]/g, "");
       return "C:\\Users\\" + raw + "\\dormakaba Group\\" + lib;
     }
     return raw;
+  }
+  F.winReady = function () {
+    if (manualBase()) return true;
+    var t = techInfo();
+    return !!(t && (String(t.techtipPath || "").trim() || String(t.profile || "").trim()));
+  };
+  F.winBase = function () {
+    var lib = "TechTip - Documenten", manual = manualBase();
+    if (manual) return manual;
+    var t = techInfo();
+    if (t && String(t.techtipPath || "").trim()) return String(t.techtipPath).trim().replace(/\//g, "\\").replace(/\\+$/g, "");
+    if (t && String(t.profile || "").trim()) return String(t.profile).trim().replace(/\//g, "\\").replace(/\\+$/g, "") + "\\dormakaba Group\\" + lib;
+    return "%USERPROFILE%\\dormakaba Group\\" + lib;
   };
   F.winFolder = function () {
     return F.winBase() + "\\General\\Upload\\" + C.SUBDIR + "\\" + F.paramDirName();

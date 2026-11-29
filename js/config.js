@@ -149,7 +149,9 @@ OE.T = {
     resDel: "Verwijderd (oudste van dit bestandstype, max. 3)", resList: "Parameterbestanden in de map (per bestandstype)", noExt: "zonder extensie", active: "actief bij laatste bezoek",
     resOver: "Bestaand bestand met dezelfde naam werd overschreven.",
     copyTip: "Kopieer het Windows-pad", copied: "Gekopieerd ✓",
-    winHint: "De browser kent je Windows-pad niet. Kopiëren gebruikt %USERPROFILE%\\dormakaba Group\\TechTip - Documenten\\…. Zet je gebruikersnaam of de map via ⚙ Instellingen.",
+    winHint: "Stel je Windows-pad in of draai het TechTip-setupscript",
+    techData: "Tech-gegevens", techNone: "Geen TechTip-setup", techClear: "Wissen",
+    techName: "Naam", techMail: "E-mail", techPc: "PC", techPath: "Pad", techKind: "Type", techDate: "Setupdatum",
     setWin: "Windows-pad", setWinPh: "C:\\Users\\<naam>\\dormakaba Group\\TechTip - Documenten",
     setWinHint: "Alleen je gebruikersnaam mag ook, bv. jan. Leeg = %USERPROFILE%. De map heet op elke pc TechTip - Documenten.",
     newDev: "➕ Nieuw toestel", openPdf: "📄 Open PDF", saveErr: "Opslaan mislukt: {e}",
@@ -232,7 +234,9 @@ OE.T = {
     resDel: "Supprimé (le plus ancien de ce type, max. 3)", resList: "Fichiers de paramètres dans le dossier (par type de fichier)", noExt: "sans extension", active: "actif lors de la dernière visite",
     resOver: "Un fichier existant portant le même nom a été remplacé.",
     copyTip: "Copier le chemin Windows", copied: "Copié ✓",
-    winHint: "Le navigateur ne connaît pas votre chemin Windows. La copie utilise %USERPROFILE%\\dormakaba Group\\TechTip - Documenten\\…. Indiquez votre nom d'utilisateur ou le dossier via ⚙ Paramètres.",
+    winHint: "Indiquez votre chemin Windows ou lancez le script de configuration TechTip",
+    techData: "Données technicien", techNone: "Pas de configuration TechTip", techClear: "Effacer",
+    techName: "Nom", techMail: "E-mail", techPc: "PC", techPath: "Chemin", techKind: "Type", techDate: "Date de configuration",
     setWin: "Chemin Windows", setWinPh: "C:\\Users\\<nom>\\dormakaba Group\\TechTip - Documenten",
     setWinHint: "Le nom d'utilisateur seul suffit, p. ex. jan. Vide = %USERPROFILE%. Le dossier s'appelle TechTip - Documenten sur chaque PC.",
     newDev: "➕ Nouvel appareil", openPdf: "📄 Ouvrir le PDF", saveErr: "Échec de l'enregistrement : {e}",
@@ -303,7 +307,7 @@ OE.HELP = {
       "• Bronmappen staan ingeklapt. Klik op ‘Bronmappen’ om ze te openen; open of dicht wordt onthouden. ‘Toestaan’ blijft zichtbaar als de browser opnieuw toestemming vraagt.",
       "• Bestandstype per toestel (hoofdletters maken niet uit, .mhx nooit). Kerberos: alleen .kmc en .eep, gezocht in C:\\EEPS Files en in Pavis3\\projects of Pavis96NG\\Projects. Andere ESC-toestellen: .prd, .xml, .dat en .mot. Proline (ESA): alleen .xml. Tané TH400 Hermetic: geen parameterbestand; Opslaan schrijft alleen de PDF en het infobestand. Bij Opslaan komt een parameterbestand vlak in General\\Upload\\projecten\\param, met de naam Familie_Submodel_Dossier_datum. Het origineel blijft staan. Het serienummer zit nooit in de bestandsnaam.",
       "• iPhone/iPad: de app start op ESA. ESC blijft bovenaan kiesbaar; ‘Nieuw toestel’ of ‘Nieuw dossier’ zet de reeks terug op ESA. ‘Bestand kiezen’ uit Bestanden → Downloads. Zet het bestand daarna in TechTip, map General\\Upload\\projecten\\param. Ruim Downloads zelf op. De adapter-wifi heeft geen internet; TechTip uploadt pas als je weer online bent. De melding ‘open in Chrome’ blokkeert de iPhone niet.",
-      "• Onder Opslaan en op het resultaat staan het mappad en het volledige pad van elk bestand (parameterbestand, PDF, infobestand; Tané heeft geen parameterbestand). Klik om te kopiëren en later in Pavis te plakken. De browser kent C:\\Users\\… niet. Zonder instelling wordt %USERPROFILE%\\dormakaba Group\\TechTip - Documenten\\… gekopieerd. Zet je gebruikersnaam of die map via ⚙ Instellingen. Op iPhone/iPad wordt hetzelfde Windows-pad gekopieerd.",
+      "• Onder Opslaan en op het resultaat staan het mappad en het volledige pad van elk bestand (parameterbestand, PDF, infobestand; Tané heeft geen parameterbestand). Klik om te kopiëren en later in Pavis te plakken. Pavis aanvaardt geen %USERPROFILE%. Het TechTip-setupscript vult het echte pad (techtipPath). Een handmatig Windows-pad via ⚙ heeft voorrang. Zonder script én zonder handmatig pad wordt %USERPROFILE% alleen als laatste redmiddel gekopieerd. Op iPhone/iPad wordt hetzelfde Windows-pad gekopieerd.",
       "• Datum en tijd worden automatisch ingevuld.",
       "• Je naam en taal worden in deze browser onthouden. Bovenaan het formulier staat je naam met ‘Wijzigen’; de taal wissel je met NL / FR bovenaan (of via ⚙ Instellingen)."],
     result: ["Overzicht van wat er in de map werd opgeslagen.",
@@ -311,7 +315,8 @@ OE.HELP = {
       "• ‘Nieuw toestel’ maakt het formulier leeg; je naam blijft bewaard.",
       "• Klik op de map of op een bestandspad. ‘Gekopieerd ✓’ betekent dat het Windows-pad op het klembord staat."],
     settings: ["Wijzig hier je naam, de gekozen map of de taal.",
-      "• Windows-pad: je gebruikersnaam of C:\\Users\\<naam>\\dormakaba Group\\TechTip - Documenten. Die gesynchroniseerde map heet op elke pc ‘TechTip - Documenten’."]
+      "• Windows-pad: je gebruikersnaam of C:\\Users\\<naam>\\dormakaba Group\\TechTip - Documenten. Die gesynchroniseerde map heet op elke pc ‘TechTip - Documenten’. Dit handmatige pad wint van het TechTip-setupscript.",
+      "• Tech-gegevens toont wat het setupscript bewaarde (naam, e-mail, PC, pad, type, datum). ‘Wissen’ verwijdert alleen die gegevens uit deze browser."]
   },
   fr: {
     title: "Aide", close: "Fermer",
@@ -343,7 +348,7 @@ OE.HELP = {
       "• Les dossiers source sont repliés. Cliquez sur « Dossiers source » pour les ouvrir ; l'état est mémorisé. « Autoriser » reste visible si le navigateur redemande l'autorisation.",
       "• Type de fichier selon l'appareil (majuscules ou minuscules, jamais .mhx). Kerberos : seulement .kmc et .eep, cherchés dans C:\\EEPS Files et dans Pavis3\\projects ou Pavis96NG\\Projects. Autres appareils ESC : .prd, .xml, .dat et .mot. Proline (ESA) : seulement .xml. Tané TH400 Hermetic : pas de fichier de paramètres ; Enregistrer n'écrit que le PDF et le fichier d'infos. À l'enregistrement un fichier de paramètres est à plat dans General\\Upload\\projecten\\param, nommé Famille_Sous-modèle_Dossier_date. L'original reste. Le numéro de série n'entre jamais dans le nom de fichier.",
       "• iPhone/iPad : l'app démarre sur ESA. ESC reste sélectionnable en haut ; « Nouvel appareil » ou « Nouveau dossier » remet la gamme sur ESA. « Choisir un fichier » depuis Fichiers → Téléchargements. Placez ensuite le fichier dans TechTip, dossier General\\Upload\\projecten\\param. Videz Téléchargements vous-même. Le Wi-Fi de l'adaptateur n'a pas Internet ; TechTip envoie les fichiers quand vous êtes de nouveau en ligne. L'avertissement « ouvrir dans Chrome » ne bloque pas l'iPhone.",
-      "• Sous Enregistrer et sur l'écran de résultat figurent le dossier et le chemin complet de chaque fichier (fichier de paramètres, PDF, fichier d'infos ; Tané n'a pas de fichier de paramètres). Cliquez pour copier et coller ensuite dans Pavis. Le navigateur ne connaît pas C:\\Users\\…. Sans réglage, %USERPROFILE%\\dormakaba Group\\TechTip - Documenten\\… est copié. Indiquez votre nom d'utilisateur ou ce dossier via ⚙ Paramètres. Sur iPhone/iPad le même chemin Windows est copié.",
+      "• Sous Enregistrer et sur l'écran de résultat figurent le dossier et le chemin complet de chaque fichier (fichier de paramètres, PDF, fichier d'infos ; Tané n'a pas de fichier de paramètres). Cliquez pour copier et coller ensuite dans Pavis. Pavis n'accepte pas %USERPROFILE%. Le script de configuration TechTip remplit le vrai chemin (techtipPath). Un chemin Windows saisi via ⚙ a la priorité. Sans script et sans saisie, %USERPROFILE% n'est copié qu'en dernier recours. Sur iPhone/iPad le même chemin Windows est copié.",
       "• La date et l'heure sont remplies automatiquement.",
       "• Votre nom et la langue sont mémorisés dans ce navigateur. En haut du formulaire figure votre nom avec « Modifier » ; changez la langue avec NL / FR en haut (ou via ⚙ Paramètres)."],
     result: ["Aperçu de ce qui a été enregistré dans le dossier.",
@@ -351,7 +356,8 @@ OE.HELP = {
       "• « Nouvel appareil » vide le formulaire ; votre nom est conservé.",
       "• Cliquez sur le dossier ou sur un chemin de fichier. « Copié ✓ » signifie que le chemin Windows est dans le presse-papiers."],
     settings: ["Modifiez ici votre nom, le dossier choisi ou la langue.",
-      "• Chemin Windows : votre nom d'utilisateur ou C:\\Users\\<nom>\\dormakaba Group\\TechTip - Documenten. Ce dossier synchronisé s'appelle « TechTip - Documenten » sur chaque PC."]
+      "• Chemin Windows : votre nom d'utilisateur ou C:\\Users\\<nom>\\dormakaba Group\\TechTip - Documenten. Ce dossier synchronisé s'appelle « TechTip - Documenten » sur chaque PC. Cette saisie manuelle l'emporte sur le script de configuration TechTip.",
+      "• Données technicien affiche ce que le script a enregistré (nom, e-mail, PC, chemin, type, date). « Effacer » ne retire que ces données de ce navigateur."]
   }
 };
 
