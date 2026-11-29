@@ -176,7 +176,7 @@ with sync_playwright() as p:
     ok("switching to ESA keeps the same TechTip folder", "TechTip - Documenten" in pg.inner_text("#shareNow") and "projecten\\param" in pg.inner_text("#shareNow") and pg.evaluate("__log").count("picker:techtip")==picks)
     ok("ESA hides serial and order", pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#numRow") is None)
     esa_opts=pg.eval_on_selector_all("#fam option","e=>e.map(x=>x.value)")
-    ok("ESA only the 6 systems", esa_opts==["","ES250 Proline Easy","ES250/130 Proline","ES250/180 Proline","ES250/FST Proline","ES400 Proline","ES500 Proline"])
+    ok("ESA lists the 6 Proline systems and Tané", esa_opts==["","ES250 Proline Easy","ES250/130 Proline","ES250/180 Proline","ES250/FST Proline","ES400 Proline","ES500 Proline","Tané TH400 Hermetic"])
     pg.select_option("#fam", label="ES250 Proline Easy"); pg.wait_for_selector("#prodImg")
     src1=pg.get_attribute("#prodImg", "src")
     pg.select_option("#fam", label="ES500 Proline")
@@ -199,6 +199,46 @@ with sync_playwright() as p:
       var d=dir[k]&&dir[k].data; return d&&d.text?await d.text():String(d||'');
     }""")
     ok("ESA info file omits serial and order", '"serial"' not in meta and '"order"' not in meta and "D9" in meta)
+    pg.click("#newD"); pg.wait_for_selector("#fam")
+    pg.select_option("#fam", label="Tané TH400 Hermetic"); pg.wait_for_selector("#ser")
+    ok("Tané photo", "Tane_TH400.webp" in (pg.get_attribute("#prodImg", "src") or ""))
+    ok("Tané serial visible and labelled", pg.is_visible("#ser") and "Serienummer" in pg.inner_text("label[for=ser]"))
+    ok("Tané hides order and the file step", pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#drop") is None and pg.query_selector("#latest") is None and pg.query_selector("#srcBox") is None)
+    pg.fill("#dos", "WO-TEST-TANE"); pg.click("#save")
+    ok("Tané save without serial fails", "Serienummer" in pg.inner_text("#err") and pg.query_selector("#rPdf") is None)
+    pg.fill("#ser", "SN-TEST-400"); pg.click("#save"); pg.wait_for_selector("#rPdf")
+    pdfname = pg.inner_text("#rPdf")
+    ok("Tané save without a file shows PDF and meta, no param name", pg.query_selector("#rFile") is None and pdfname.endswith("_info.pdf") and "SN-TEST-400" not in pdfname and pg.query_selector("#iosFileDl") is None)
+    tane = pg.evaluate("""async () => {
+      var dir=__root.c.General.c.Upload.c.projecten.c.param.c;
+      var keys=Object.keys(dir);
+      var metaKey=keys.filter(function(k){return k.indexOf("WO-TEST-TANE")>=0 && /_esc_info\\.json$/.test(k);})[0];
+      var pdfKey=keys.filter(function(k){return k.indexOf("WO-TEST-TANE")>=0 && /_info\\.pdf$/.test(k);})[0];
+      var xml=keys.filter(function(k){return k.indexOf("WO-TEST-TANE")>=0 && /\\.xml$/i.test(k);});
+      var meta=metaKey&&dir[metaKey].data&&dir[metaKey].data.text?await dir[metaKey].data.text():"";
+      var buf=pdfKey&&dir[pdfKey].data&&dir[pdfKey].data.arrayBuffer?await dir[pdfKey].data.arrayBuffer():new ArrayBuffer(0);
+      var bytes=new Uint8Array(buf), bin="";
+      for (var i=0;i<bytes.length;i++) bin+=String.fromCharCode(bytes[i]);
+      return {meta:meta, b64:btoa(bin), pdfKey:pdfKey||"", xml:xml.length};
+    }""")
+    import base64
+    pdf_txt = ""
+    try:
+        from pypdf import PdfReader
+        from io import BytesIO
+        pdf_txt = PdfReader(BytesIO(base64.b64decode(tane["b64"]))).pages[0].extract_text() or ""
+    except Exception as ex:
+        pdf_txt = "PDFERR " + str(ex)
+    tane_ok = '"serial": "SN-TEST-400"' in tane["meta"] and '"order"' not in tane["meta"] and "SN-TEST-400" in pdf_txt and tane["xml"]==0 and "SN-TEST-400" not in tane["pdfKey"] and tane["pdfKey"].endswith("_info.pdf")
+    if not tane_ok:
+        print("TANE meta", tane["meta"][:600], "pdf", pdf_txt[:400], "key", tane["pdfKey"], "xml", tane["xml"])
+    ok("Tané meta and PDF contain the serial, no param file written", tane_ok)
+    pg.click("#newD"); pg.wait_for_selector("#fam")
+    pg.click("#srchT"); pg.wait_for_selector("#dq")
+    pg.fill("#dq", "SN-TEST-400"); pg.wait_for_selector("#dlist button")
+    ok("dossier search finds Tané via the info file", "WO-TEST-TANE" in pg.inner_text("#dlist") and "Tané TH400 Hermetic" in pg.inner_text("#dlist"))
+    pg.click("#dqx"); pg.select_option("#fam", label="ES400 Proline"); pg.wait_for_selector("#drop")
+    ok("Proline still hides serial and requires xml", pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and ".xml" in (pg.get_attribute("#file", "accept") or ""))
     pg.reload(); pg.wait_for_selector("#fam")
     ok("ESA remembered after reload", pg.inner_text("#line button.on")=="ESA" and "TechTip - Documenten" in pg.inner_text("#shareNow") and "projecten\\param" in pg.inner_text("#shareNow"))
     pg.click("#line button[data-line=ESC]"); pg.wait_for_selector("#fam")
@@ -266,6 +306,12 @@ with sync_playwright() as p:
     pg.set_input_files("#file", {"name":"from-phone.xml","mimeType":"text/xml","buffer":b"<a/>"})
     pg.click("#save"); pg.wait_for_selector("#iosFileDl")
     ok("ios save offers renamed download", pg.get_attribute("#iosFileDl","download").endswith(".xml") and "D2" in pg.get_attribute("#iosFileDl","download"))
+    pg.click("#newD"); pg.wait_for_selector("#fam")
+    pg.select_option("#fam", label="Tané TH400 Hermetic"); pg.wait_for_selector("#ser")
+    ok("ios Tané hides order and the file step", pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#latest") is None and pg.query_selector("#srcBox") is None)
+    pg.fill("#dos", "WO-TEST-TANE-IOS"); pg.fill("#ser", "SN-TEST-IOS"); pg.click("#save"); pg.wait_for_selector("#iosPdfDl")
+    ios_pdf = pg.get_attribute("#iosPdfDl", "download") or ""
+    ok("ios Tané downloads the PDF only", pg.query_selector("#iosFileDl") is None and pg.query_selector("#rFile") is None and ios_pdf.endswith("_info.pdf") and "SN-TEST-IOS" not in ios_pdf)
     ctx.close()
     # saved name+language from before the wizard exists: skip it
     ctx=b.new_context(service_workers="block"); pg=ctx.new_page()
@@ -356,7 +402,7 @@ with sync_playwright() as p:
     ok("Proline picker accept is xml", pg.get_attribute("#file","accept")==".xml")
     ok("desktop hides the ServiceMax screenshot button", pg.query_selector("#smxBtn") is None)
     ok("desktop hides photo and open dossiers", pg.query_selector("#plateBtn") is None and pg.query_selector("#openBox") is None and pg.query_selector("#openSave") is None and "Open dossiers" not in pg.inner_text("#card"))
-    ok("footer shows the version", pg.inner_text("#ver")=="v2026.11.15-1")
+    ok("footer shows the version", pg.inner_text("#ver")=="v2026.11.29-1")
     ctx.close()
     ctx,pg=page({}, picked=True)
     wiz(pg); pg.wait_for_selector("#dos")
@@ -426,7 +472,7 @@ with sync_playwright() as p:
     pg=b.new_page(); pg.set_viewport_size({"width":1280,"height":800})
     pg.goto("http://127.0.0.1:8765/light/index.html")
     pg.wait_for_selector("#light")
-    ok("param_light has no field-tech tools", pg.title()=="param_light" and pg.inner_text("#ver")=="v2026.11.05-3" and pg.query_selector("#dos") is None and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#wiz") is None and pg.query_selector("#smxBtn") is None and pg.query_selector("#setupBat") is None)
+    ok("param_light has no field-tech tools", pg.title()=="param_light" and pg.inner_text("#ver")=="v2026.11.29-1" and pg.query_selector("#dos") is None and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#wiz") is None and pg.query_selector("#smxBtn") is None and pg.query_selector("#setupBat") is None)
     ok("param_light shows ESC and ESA with no role question", pg.query_selector("#line button[data-line=ESC]") and pg.query_selector("#line button[data-line=ESA]") and pg.query_selector("#roleEsc") is None)
     pg.click("#line button[data-line=ESC]")
     ok("ESC offers Ander", pg.query_selector("#fam option[value=__other__]") is not None and pg.query_selector("#fam option[value=Kentaur]") is not None)
@@ -437,7 +483,7 @@ with sync_playwright() as p:
     ok("param_light switches to French", "Sous-modèle" in pg.inner_text("#subLbl") and "Bureau" in pg.inner_text("#office") and "Tourniquet" in pg.inner_text("#prodDesc"))
     pg.click("#line button[data-line=ESA]")
     fams=pg.eval_on_selector_all("#fam option","els=>els.map(e=>e.value)")
-    ok("ESA keeps the six Proline systems and only KTV KTC MAGNEO BST", fams==["","ES250 Proline Easy","ES250/130 Proline","ES250/180 Proline","ES250/FST Proline","ES400 Proline","ES500 Proline","KTV","KTC","CS","BST"])
+    ok("ESA keeps the six Proline systems, KTV KTC MAGNEO BST, and Tané", fams==["","ES250 Proline Easy","ES250/130 Proline","ES250/180 Proline","ES250/FST Proline","ES400 Proline","ES500 Proline","KTV","KTC","CS","BST","Tané TH400 Hermetic"])
     pg.select_option("#fam", label="ES250 Proline Easy")
     pg.wait_for_selector("#prodImg")
     ok("ESA system shows the Proline picture", "proline.webp" in (pg.get_attribute("#prodImg","src") or "") and pg.input_value("#sub")=="ES250 Proline Easy")
@@ -446,6 +492,9 @@ with sync_playwright() as p:
         if pg.query_selector("#sub option[value='%s']"%sub): pg.select_option("#sub", label=sub)
         pg.wait_for_selector("#prodImg")
         ok("param_light ESA %s / %s"%(fam, sub), img in (pg.get_attribute("#prodImg","src") or ""))
+    pg.select_option("#fam", label="Tané TH400 Hermetic")
+    pg.wait_for_selector("#prodImg")
+    ok("param_light Tané shows its photo with nothing to fill in", "Tane_TH400.webp" in (pg.get_attribute("#prodImg","src") or "") and pg.input_value("#sub")=="Tané TH400 Hermetic" and pg.input_value("#famO")=="" and pg.input_value("#subO")=="" and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#dos") is None and pg.query_selector("#save") is None and pg.query_selector("#err") is None)
     pg.click("#seg button[data-l=nl]")
     ok("param_light switches back to Dutch", "Submodel" in pg.inner_text("#subLbl") and "Kantoor" in pg.inner_text("#office"))
     ctx.close(); b.close()

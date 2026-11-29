@@ -13,7 +13,7 @@ Live (GitHub Pages): https://sealink68.github.io/Paramtool/
 
 ## Flow
 1. First start: language (NL/FR), then the technician's first and last name (localStorage; change via ⚙).
-2. Once: pick the TechTip library (`TechTip - Documenten` or `TechTip - Documents`). Sync the General folder or the TechTip library yourself first. The app creates `General\Upload\projecten\param`. ESC and ESA share that folder; the header switch **ESA / ESC** only decides whether the serial and order numbers are required. After a browser restart, one **Toestaan / Autoriser** button re-grants every stored handle.
+2. Once: pick the TechTip library (`TechTip - Documenten` or `TechTip - Documents`). Sync the General folder or the TechTip library yourself first. The app creates `General\Upload\projecten\param`. ESC and ESA share that folder. After a browser restart, one **Toestaan / Autoriser** button re-grants every stored handle.
    The handle is kept in IndexedDB. After a browser restart, click **Toegang tot map hernieuwen / Renouveler l'accès au dossier**.
 3. Form: device family + sub-model (with *Ander… / Autre…* free text), Dossiernummer (ServiceMax), Serienummer,
    Ordernummer, the parameter file (click or drag & drop). Date/time are automatic.
@@ -25,7 +25,7 @@ Live (GitHub Pages): https://sealink68.github.io/Paramtool/
    - `_esc_info.json` – metadata, used to offer prefill when the same family + dossier is entered again.
 5. Result screen: folder, file names, deleted file; **Nieuw toestel / Nouvel appareil** and **Open PDF**.
 
-**ESA** lists only ES250 Proline Easy, ES250/130 Proline, ES250/180 Proline, ES250/FST Proline, ES400 Proline and ES500 Proline. **ESC** lists the existing security-entrance models.
+**ESA** lists the six Proline systems (ES250 Proline Easy, ES250/130 Proline, ES250/180 Proline, ES250/FST Proline, ES400 Proline, ES500 Proline) and Tané TH400 Hermetic. Proline still hides the serial and order number and requires a `.xml` parameter file. Tané has no parameter-file step: the serial number is mandatory (`Serienummer` / `Numéro de série`), the order number is not asked, and save writes only `Family_Submodel_Dossier_info.pdf` and `…_esc_info.json` (the serial is in those files, not in the file name). **ESC** lists the existing security-entrance models and still requires serial, order and a parameter file. The office page at `/light/` (v2026.11.29-1) lists the same six Proline systems, KTV, KTC, CS 80 MAGNEO and BST, plus Tané TH400 Hermetic with the same photo. That page still has no parameter file, serial or order, so choosing Tané needs nothing filled in.
 
 **Laatste parameterfile ophalen** starts from one pick of `C:\Users\Public\Documents`. Every program folder that contains `projects` or `Projects` (Pavis3, Pavis96NG, and later ones) is scanned recursively. `Downloads\OSI-param` (not the Downloads folder itself; Chrome blocks that) and `C:\EEPS Files` stay optional extras. `Paramtool_setup.bat` creates `Downloads\OSI-param`. The newest `.xml` / `.prd` / `.dat` / `.kmc` / `.eep` / `.mot` (never `.mhx`) is renamed `Familie_Submodel_Dossier_YYYY-MM-DD_HHMM.ext` and written flat into `General\Upload\projecten\param`. The original file is never deleted. On iPhone/iPad the same rename is offered via the share sheet or a download; the Chrome-only banner does not block iOS.
 

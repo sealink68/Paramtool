@@ -40,7 +40,7 @@
         if (row[1]) field(row[0], row[1]);
       });
     }
-    if (!d.noNumbers) { field(P.serial, d.serial); field(P.order, d.order); }
+    if (!d.noNumbers) { field(P.serial, d.serial); if (String(d.order || "").trim()) field(P.order, d.order); }
     field(P.tech, d.tech); field(P.updated, OE.human(d.updated));
     y = Math.max(y, imgTop + 95) + 4;
     doc.setDrawColor(C.li[0], C.li[1], C.li[2]); doc.setLineWidth(0.3); doc.line(M, y - 5, W - M, y - 5);

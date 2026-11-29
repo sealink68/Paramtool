@@ -15,8 +15,12 @@ OE.CFG = {
   PARAM_EXT: [".xml", ".prd", ".dat", ".kmc", ".eep", ".mot"], // union of every device type; per device see FILE_GROUPS[].ext
   PARAM_DENY: [".mhx"], // never a parameter file, for any device
   OTHER: "__other__",
-  /* ESA shows only these systems (no ESC sub-models). ESC keeps OE.MODELS. */
+  /* Proline systems. The field app also shows ESA_EXTRA (Tané). param_light calls OE.catalog(), which stays these six. */
   ESA: ["ES250 Proline Easy", "ES250/130 Proline", "ES250/180 Proline", "ES250/FST Proline", "ES400 Proline", "ES500 Proline"],
+  /* Field app only. serial/order/file override the Proline rules (no serial, no order, .xml required). */
+  ESA_EXTRA: {
+    "Tané TH400 Hermetic": { img: "Tane_TH400.webp", serial: true, order: false, file: false }
+  },
   /* docs: one pick of Public Documents; program folders (Pavis3\\projects, …) are discovered. eeps and downloads are optional. */
   SOURCES: [
     { key: "docs", label: "Public Documents", hint: "C:\\Users\\Public\\Documents", startIn: "documents" },
@@ -35,6 +39,7 @@ OE.CFG = {
      "downloads" = OSI-param, "eeps" = EEPS Files, "program" = programs[] (Pavis3, Pavis96NG, …),
      "last" = last source folder a file was taken from on this line, "param" = projecten\\param. */
   FILE_GROUPS: [
+    { id: "tane", line: "ESA", families: ["Tané TH400 Hermetic"], ext: [] },
     { id: "proline", line: "ESA", ext: [".xml"], source: "downloads", fallback: "param" },
     { id: "eeps", line: "ESC", ext: [".kmc", ".eep"],
       families: ["Kerberos"], prefixes: ["TPB"],
@@ -54,6 +59,27 @@ OE.catalog = function () {
     return o;
   }
   return OE.MODELS || {};
+};
+/* Field app: Proline catalog plus ESA_EXTRA. param_light keeps OE.catalog() (the six Proline names). */
+OE.fieldCatalog = function () {
+  var cat = OE.catalog();
+  if (OE.S && OE.S.line === "ESA") {
+    var extra = OE.CFG.ESA_EXTRA || {};
+    Object.keys(extra).forEach(function (n) {
+      cat[n] = [{ id: n, img: extra[n].img }];
+    });
+  }
+  return cat;
+};
+/* Per product. Proline: no serial, no order, parameter file required. Tané: serial required, no order, no file. ESC: all three. */
+OE.productRules = function (form) {
+  var esa = OE.S && OE.S.line === "ESA";
+  var fam = "";
+  if (form) fam = form.fam === OE.CFG.OTHER ? String(form.famOther || "").trim() : (form.fam || "");
+  if (!esa) return { serial: true, order: true, file: true };
+  var extra = (OE.CFG.ESA_EXTRA || {})[fam];
+  if (extra) return { serial: extra.serial !== false, order: !!extra.order, file: !!extra.file };
+  return { serial: false, order: false, file: true };
 };
 
 OE.T = {
@@ -249,7 +275,7 @@ OE.HELP = {
       "• ‘Setup opnieuw’ in Instellingen of in deze help start de wizard opnieuw. Paramtool_setup.bat maakt projecten\\param in TechTip en een snelkoppeling, zonder installatie. Synchroniseer eerst de map General of de bibliotheek TechTip."],
     tech: ["Vul je voor- en achternaam in.", "• Je naam verschijnt als technieker in de PDF.", "• Wordt enkel in deze browser bewaard; wijzigen kan via ⚙ Instellingen."],
     folder: ["De app schrijft in de gesynchroniseerde SharePoint-bibliotheek TechTip. De lokale map heet ‘TechTip - Documenten’ of ‘TechTip - Documents’.",
-      "• ESA en ESC gebruiken dezelfde map. De keuze bovenaan bepaalt alleen of serie- en ordernummer verplicht zijn.",
+      "• ESA en ESC gebruiken dezelfde map. Proline (ESA): geen serie- of ordernummer, parameterbestand .xml verplicht. Tané TH400 Hermetic (ESA): geen parameterbestand, serienummer verplicht, geen ordernummer. ESC: serie- en ordernummer verplicht.",
       "• Kies de bibliotheek zelf, niet ‘projecten’. De app maakt General\\Upload\\projecten\\param aan als die nog niet bestaat. Alle bestanden komen vlak in param, zonder submap per dossier. Synchroniseer eerst de map General of de bibliotheek TechTip.",
       "• Na een herstart vraagt de browser opnieuw toestemming. Eén knop ‘Toestaan’ geeft alle bewaarde mappen (shares én bronmappen) opnieuw toegang.",
       "• Chrome/Edge weigert sommige systeemmappen (bv. C:\\, Windows, Program Files of de hele gebruikersmap): kies de map TechTip - Documenten of TechTip - Documents zelf.",
@@ -260,14 +286,14 @@ OE.HELP = {
       "• Nogmaals op 🔍 klikken of op ✕ (of Esc) sluit het zoeken. ‘Nieuw dossier’ maakt het formulier leeg. ‘↻ Vernieuwen’ leest de map opnieuw in (bv. na wijzigingen door collega’s via TechTip).",
       "• Familie en submodel bepalen de bestandsnaam, niet een submap. Staat het model er niet bij? Kies ‘Ander…’.",
       "• Dossiernummer, familie en submodel (ook ‘Ander…’) zitten in de bestandsnaam. Spaties, stuurtekens en \\ / : * ? \" < > | worden ‘_’. Een punt of spatie op het einde valt weg. In het formulier blijft wat je typte. Serie- en ordernummer zitten niet in de bestandsnaam.",
-      "• Serienummer en ordernummer (enkel ESC): op het typeplaatje staat het serienummer na ‘S/N:’ en het ordernummer naast de datum. Op een ouder groen Kaba-protocol (Werkstattabnahmeprotokoll) is het serienummer de ‘Fabrik-Nr.’ en het ordernummer de ‘Auftrags-Nr.’. Zie het ⓘ-icoon naast de velden. Bij ESA (Proline) zijn die velden verborgen en niet verplicht; ze komen niet in de bestandsnaam, de PDF of het infobestand.",
+      "• Serienummer en ordernummer (enkel ESC): op het typeplaatje staat het serienummer na ‘S/N:’ en het ordernummer naast de datum. Op een ouder groen Kaba-protocol (Werkstattabnahmeprotokoll) is het serienummer de ‘Fabrik-Nr.’ en het ordernummer de ‘Auftrags-Nr.’. Zie het ⓘ-icoon naast de velden. Bij ESA (Proline) zijn die velden verborgen en niet verplicht; ze komen niet in de bestandsnaam, de PDF of het infobestand. Tané TH400 Hermetic (ESA): geen parameterbestand en geen ordernummer; het serienummer (‘Serienummer’) is verplicht en komt in de PDF en het infobestand, niet in de bestandsnaam.",
       "• Bestaat het dossier al, dan kan je de gegevens laden.",
       "• Per dossier worden max. 3 parameterbestanden per bestandstype bewaard (bv. 3 × .xml en 3 × .cfg; .xml en .XML zijn hetzelfde type, bestanden zonder extensie vormen een eigen groep). Bij een 4e bestand van hetzelfde type wordt het oudste van dat type verwijderd (je krijgt eerst een melding). Het nieuwste van elk type is ‘actief bij laatste bezoek’.",
-      "• Bovenaan: ESA of ESC. ESA toont enkel ES250 Proline Easy, ES250/130 Proline, ES250/180 Proline, ES250/FST Proline, ES400 Proline en ES500 Proline (geen ESC-submodellen, geen serie- of ordernummer). ESC toont de bestaande toestellen. De keuze wordt onthouden.",
+      "• Bovenaan: ESA of ESC. ESA toont de zes Proline-systemen (ES250 Proline Easy, ES250/130 Proline, ES250/180 Proline, ES250/FST Proline, ES400 Proline en ES500 Proline) plus Tané TH400 Hermetic. Proline: geen serie- of ordernummer, parameterbestand .xml verplicht. Tané: geen parameterbestand, serienummer verplicht, ordernummer wordt niet gevraagd. ESC toont de bestaande toestellen. De keuze wordt onthouden.",
       "• ‘⬇ Laatste parameterfile ophalen’: kies één keer C:\\Users\\Public\\Documents. De app zoekt zelf elke programmamap met een submap ‘projects’ of ‘Projects’ (nu Pavis3\\projects en Pavis96NG\\Projects, later ook nieuwe) en leest die recursief. Optioneel: Downloads\\OSI-param en C:\\EEPS Files. ‘+ Map toevoegen’ voor een andere map, bv. Flap Control Center.",
       "• ‘Ander bestand kiezen’ opent in de map van het gekozen toestel en toont alleen de juiste extensie. Kerberos: eerst C:\\EEPS Files, dan Pavis3\\projects of Pavis96NG\\Projects. Andere ESC-modellen (ETS, PIL, …): Pavis. Proline: Downloads\\OSI-param, anders param. Anders de laatst gebruikte bronmap, anders param. Chrome onthoudt de map per groep.",
       "• Bronmappen staan ingeklapt. Klik op ‘Bronmappen’ om ze te openen; open of dicht wordt onthouden. ‘Toestaan’ blijft zichtbaar als de browser opnieuw toestemming vraagt.",
-      "• Bestandstype per toestel (hoofdletters maken niet uit, .mhx nooit). Kerberos: alleen .kmc en .eep, gezocht in C:\\EEPS Files en in Pavis3\\projects of Pavis96NG\\Projects. Andere ESC-toestellen: .prd, .xml, .dat en .mot. Proline (ESA): alleen .xml. Bij Opslaan komt het bestand vlak in General\\Upload\\projecten\\param, met de naam Familie_Submodel_Dossier_datum. Het origineel blijft staan.",
+      "• Bestandstype per toestel (hoofdletters maken niet uit, .mhx nooit). Kerberos: alleen .kmc en .eep, gezocht in C:\\EEPS Files en in Pavis3\\projects of Pavis96NG\\Projects. Andere ESC-toestellen: .prd, .xml, .dat en .mot. Proline (ESA): alleen .xml. Tané TH400 Hermetic: geen parameterbestand; Opslaan schrijft alleen de PDF en het infobestand. Bij Opslaan komt een parameterbestand vlak in General\\Upload\\projecten\\param, met de naam Familie_Submodel_Dossier_datum. Het origineel blijft staan. Het serienummer zit nooit in de bestandsnaam.",
       "• iPhone/iPad: de app start op ESA. ESC blijft bovenaan kiesbaar; ‘Nieuw toestel’ of ‘Nieuw dossier’ zet de reeks terug op ESA. ‘Bestand kiezen’ uit Bestanden → Downloads. Zet het bestand daarna in TechTip, map General\\Upload\\projecten\\param. Ruim Downloads zelf op. De adapter-wifi heeft geen internet; TechTip uploadt pas als je weer online bent. De melding ‘open in Chrome’ blokkeert de iPhone niet.",
       "• Datum en tijd worden automatisch ingevuld.",
       "• Je naam en taal worden in deze browser onthouden. Bovenaan het formulier staat je naam met ‘Wijzigen’; de taal wissel je met NL / FR bovenaan (of via ⚙ Instellingen)."],
@@ -286,7 +312,7 @@ OE.HELP = {
       "• « Reconfigurer » dans Paramètres ou dans cette aide relance l'assistant. Paramtool_setup.bat crée projecten\\param dans TechTip et un raccourci, sans installation. Synchronisez d'abord le dossier General ou la bibliothèque TechTip."],
     tech: ["Indiquez votre prénom et votre nom.", "• Votre nom figure comme technicien dans le PDF.", "• Conservé uniquement dans ce navigateur ; modifiable via ⚙ Paramètres."],
     folder: ["L'application écrit dans la bibliothèque SharePoint TechTip synchronisée. Le dossier local s'appelle « TechTip - Documenten » ou « TechTip - Documents ».",
-      "• ESA et ESC utilisent le même dossier. Le choix en haut décide seulement si le numéro de série et de commande sont obligatoires.",
+      "• ESA et ESC utilisent le même dossier. Proline (ESA) : pas de numéro de série ni de commande, fichier de paramètres .xml obligatoire. Tané TH400 Hermetic (ESA) : pas de fichier de paramètres, numéro de série obligatoire, pas de numéro de commande. ESC : numéro de série et de commande obligatoires.",
       "• Choisissez la bibliothèque, pas « projecten ». L'app crée General\\Upload\\projecten\\param s'il n'existe pas. Tous les fichiers sont à plat dans param, sans sous-dossier par dossier. Synchronisez d'abord le dossier General ou la bibliothèque TechTip.",
       "• Après un redémarrage, le navigateur redemande l'autorisation. Un seul bouton « Autoriser » redonne l'accès à tous les dossiers enregistrés (partages et sources).",
       "• Chrome/Edge refuse certains dossiers système (p. ex. C:\\, Windows, Program Files ou tout le dossier utilisateur) : choisissez le dossier TechTip - Documenten ou TechTip - Documents.",
@@ -297,14 +323,14 @@ OE.HELP = {
       "• Un nouveau clic sur 🔍 ou sur ✕ (ou Échap) ferme la recherche. « Nouveau dossier » vide le formulaire. « ↻ Actualiser » relit le dossier (p. ex. après des modifications de collègues via TechTip).",
       "• La famille et le sous-modèle déterminent le nom du fichier, pas un sous-dossier. Modèle absent ? Choisissez « Autre… ».",
       "• Le numéro de dossier, la famille et le sous-modèle (aussi « Autre… ») font partie du nom de fichier. Espaces, caractères de contrôle et \\ / : * ? \" < > | deviennent « _ ». Un point ou une espace en fin de texte disparaît. Le formulaire garde ce que vous avez saisi. Le numéro de série et le numéro de commande n'entrent pas dans le nom de fichier.",
-      "• Numéro de série et numéro de commande (ESC seulement) : sur la plaque signalétique, le numéro de série suit « S/N: » et le numéro de commande se trouve à côté de la date. Sur un ancien protocole Kaba vert (Werkstattabnahmeprotokoll), le numéro de série est le « Fabrik-Nr. » et le numéro de commande l'« Auftrags-Nr. ». Voir l'icône ⓘ à côté des champs. Pour ESA (Proline) ces champs sont masqués et non obligatoires ; ils n'entrent pas dans le nom de fichier, le PDF ni le fichier d'infos.",
+      "• Numéro de série et numéro de commande (ESC seulement) : sur la plaque signalétique, le numéro de série suit « S/N: » et le numéro de commande se trouve à côté de la date. Sur un ancien protocole Kaba vert (Werkstattabnahmeprotokoll), le numéro de série est le « Fabrik-Nr. » et le numéro de commande l'« Auftrags-Nr. ». Voir l'icône ⓘ à côté des champs. Pour ESA (Proline) ces champs sont masqués et non obligatoires ; ils n'entrent pas dans le nom de fichier, le PDF ni le fichier d'infos. Tané TH400 Hermetic (ESA) : pas de fichier de paramètres et pas de numéro de commande ; le numéro de série (« Numéro de série ») est obligatoire et figure dans le PDF et le fichier d'infos, pas dans le nom de fichier.",
       "• Si le dossier existe déjà, vous pouvez charger ses données.",
       "• Au maximum 3 fichiers de paramètres sont conservés par dossier et par type de fichier (p. ex. 3 × .xml et 3 × .cfg ; .xml et .XML sont le même type, les fichiers sans extension forment un groupe à part). Au 4e fichier d'un même type, le plus ancien de ce type est supprimé (avec avertissement préalable). Le plus récent de chaque type est « actif lors de la dernière visite ».",
-      "• En haut : ESA ou ESC. ESA n'affiche que ES250 Proline Easy, ES250/130 Proline, ES250/180 Proline, ES250/FST Proline, ES400 Proline et ES500 Proline (pas de sous-modèles ESC, pas de numéro de série ni de commande). ESC affiche les appareils existants. Le choix est mémorisé.",
+      "• En haut : ESA ou ESC. ESA affiche les six systèmes Proline (ES250 Proline Easy, ES250/130 Proline, ES250/180 Proline, ES250/FST Proline, ES400 Proline et ES500 Proline) plus Tané TH400 Hermetic. Proline : pas de numéro de série ni de commande, fichier de paramètres .xml obligatoire. Tané : pas de fichier de paramètres, numéro de série obligatoire, le numéro de commande n'est pas demandé. ESC affiche les appareils existants. Le choix est mémorisé.",
       "• « ⬇ Récupérer le dernier fichier de paramètres » : choisissez une fois C:\\Users\\Public\\Documents. L'app trouve elle-même chaque dossier de programme qui contient « projects » ou « Projects » (aujourd'hui Pavis3\\projects et Pavis96NG\\Projects, plus tard aussi les nouveaux) et les lit récursivement. Facultatif : Téléchargements\\OSI-param et C:\\EEPS Files. « + Ajouter un dossier » pour un autre, p. ex. Flap Control Center.",
       "• « Choisir un autre fichier » s'ouvre dans le dossier de l'appareil choisi et ne montre que la bonne extension. Kerberos : d'abord C:\\EEPS Files, puis Pavis3\\projects ou Pavis96NG\\Projects. Autres modèles ESC (ETS, PIL, …) : Pavis. Proline : Téléchargements\\OSI-param, sinon param. Sinon le dernier dossier source utilisé, sinon param. Chrome mémorise le dossier par groupe.",
       "• Les dossiers source sont repliés. Cliquez sur « Dossiers source » pour les ouvrir ; l'état est mémorisé. « Autoriser » reste visible si le navigateur redemande l'autorisation.",
-      "• Type de fichier selon l'appareil (majuscules ou minuscules, jamais .mhx). Kerberos : seulement .kmc et .eep, cherchés dans C:\\EEPS Files et dans Pavis3\\projects ou Pavis96NG\\Projects. Autres appareils ESC : .prd, .xml, .dat et .mot. Proline (ESA) : seulement .xml. À l'enregistrement le fichier est à plat dans General\\Upload\\projecten\\param, nommé Famille_Sous-modèle_Dossier_date. L'original reste.",
+      "• Type de fichier selon l'appareil (majuscules ou minuscules, jamais .mhx). Kerberos : seulement .kmc et .eep, cherchés dans C:\\EEPS Files et dans Pavis3\\projects ou Pavis96NG\\Projects. Autres appareils ESC : .prd, .xml, .dat et .mot. Proline (ESA) : seulement .xml. Tané TH400 Hermetic : pas de fichier de paramètres ; Enregistrer n'écrit que le PDF et le fichier d'infos. À l'enregistrement un fichier de paramètres est à plat dans General\\Upload\\projecten\\param, nommé Famille_Sous-modèle_Dossier_date. L'original reste. Le numéro de série n'entre jamais dans le nom de fichier.",
       "• iPhone/iPad : l'app démarre sur ESA. ESC reste sélectionnable en haut ; « Nouvel appareil » ou « Nouveau dossier » remet la gamme sur ESA. « Choisir un fichier » depuis Fichiers → Téléchargements. Placez ensuite le fichier dans TechTip, dossier General\\Upload\\projecten\\param. Videz Téléchargements vous-même. Le Wi-Fi de l'adaptateur n'a pas Internet ; TechTip envoie les fichiers quand vous êtes de nouveau en ligne. L'avertissement « ouvrir dans Chrome » ne bloque pas l'iPhone.",
       "• La date et l'heure sont remplies automatiquement.",
       "• Votre nom et la langue sont mémorisés dans ce navigateur. En haut du formulaire figure votre nom avec « Modifier » ; changez la langue avec NL / FR en haut (ou via ⚙ Paramètres)."],

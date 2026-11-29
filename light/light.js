@@ -44,6 +44,8 @@
       local("BST", "bst-fbst.jpg", "Bogenschuifdeur", "Porte coulissante cintrée"),
       local("FBST", "bst-fbst.jpg", "Vouw-bogenschuifdeur", "Porte coulissante cintrée pliante")
     ];
+    /* Same photo as the field app. This page has no parameter file, serial or order, so nothing is required. */
+    o["Tané TH400 Hermetic"] = [{ id: "Tané TH400 Hermetic", img: "Tane_TH400.webp" }];
     return o;
   }
   var FAM = {

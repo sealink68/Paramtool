@@ -232,7 +232,8 @@
   /* ---------- main form ---------- */
   function famName(f) { return f.fam === C.OTHER ? f.famOther.trim() : f.fam; }
   function subName(f) { return f.sub === C.OTHER ? f.subOther.trim() : f.sub; }
-  function subInfo(f) { var l = (OE.catalog()[f.fam]) || []; for (var i = 0; i < l.length; i++) if (l[i].id === f.sub) return l[i]; return null; }
+  function cats() { return OE.fieldCatalog ? OE.fieldCatalog() : OE.catalog(); }
+  function subInfo(f) { var l = (cats()[f.fam]) || []; for (var i = 0; i < l.length; i++) if (l[i].id === f.sub) return l[i]; return null; }
   function esa() { return OE.S.line === "ESA"; }
   function INFO(x) { return '<button type="button" class="info" aria-label="' + esc(x.numInfo) + '" aria-haspopup="true" aria-expanded="false">ⓘ</button>'; }
   /* Popover with the two example photos (serial = red, order = blue). Hover, keyboard focus or click/tap opens it;
@@ -360,7 +361,7 @@
     hl();
   }
   function pick(d) {
-    var f = mem.form, fams = OE.catalog();
+    var f = mem.form, fams = cats();
     if (fams[d.family]) { f.fam = d.family; f.famOther = ""; } else { f.fam = C.OTHER; f.famOther = d.family; }
     var subs = fams[f.fam] || [];
     if (!d.sub) f.sub = ""; else if (subs.some(function (s) { return s.id === d.sub; })) { f.sub = d.sub; f.subOther = ""; } else { f.sub = C.OTHER; f.subOther = d.sub; }
@@ -384,8 +385,22 @@
   }
 
   SC.form = function () {
-    var x = OE.t(), f = mem.form, cat = OE.catalog(), fams = Object.keys(cat), ios = OE.fs.state === "ios";
+    var x = OE.t(), f = mem.form, cat = cats(), fams = Object.keys(cat), ios = OE.fs.state === "ios", rules = OE.productRules(f);
     if (esa() && f.fam && f.fam !== C.OTHER) f.sub = f.fam;
+    var num = "";
+    if (rules.serial || rules.order) {
+      num = '<div class="two" id="numRow">';
+      if (rules.serial) num += '<div><div class="lblrow"><label class="lbl" for="ser">' + x.serial + ' *</label>' + INFO(x) + '</div><input id="ser" autocomplete="off" spellcheck="false"></div>';
+      if (rules.order) num += '<div><div class="lblrow"><label class="lbl" for="ord">' + x.order + ' *</label>' + INFO(x) + '</div><input id="ord" autocomplete="off" spellcheck="false"></div>';
+      num += "</div>";
+    }
+    var fileUi = "";
+    if (rules.file) {
+      fileUi = '<label class="lbl" for="file">' + x.file + ' *</label><label class="drop" id="drop"><input type="file" id="file"><span id="fileT"></span></label>' +
+        (ios ? '<p class="ioshint" id="iosHint">' + esc(OE.fmt(x.iosHint, { s: OE.fs.shareName() })) + "</p>" : "") +
+        '<button type="button" class="btn sec latest" id="latest">' + (ios ? x.iosPick : x.latest) + '</button><div id="latestBox" class="latestbox"></div>' +
+        (ios ? "" : '<div class="src" id="srcBox"></div>');
+    }
     var famOpts = '<option value="">' + x.choose + "</option>" + fams.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + "</option>"; }).join("") + (esa() ? "" : '<option value="' + C.OTHER + '">' + x.other + "</option>");
     $("card").innerHTML = '<div class="fh"><h2 class="q">' + x.formH + '</h2><button type="button" class="stog" id="srchT" aria-controls="srch" aria-expanded="false" title="' + esc(x.srchH) + '" aria-label="' + esc(x.srchH) + '">🔍<span class="stl">' + esc(x.srchH) + "</span></button></div>" +
       '<p class="who" id="who">👤 ' + esc(x.whoTech) + ': <b id="whoName">' + esc(OE.S.tech.first + " " + OE.S.tech.last) + '</b> <button type="button" class="linkb" id="whoEdit">' + esc(x.whoChange) + '</button></p>' +
@@ -395,12 +410,8 @@
       '<div id="subRow"' + (esa() ? " hidden" : "") + '><label class="lbl" for="sub">' + x.sub + ' *</label><select id="sub"></select><input id="subO" class="oth" placeholder="' + esc(x.otherPh) + '" hidden></div>' +
       '<label class="lbl" for="dos">' + x.dossier + ' *</label><input id="dos" autocomplete="off" spellcheck="false" placeholder="' + esc(x.dossierPh) + '"><p class="hint" id="dosN"></p>' +
       '<div id="exist"></div>' +
-      (esa() ? "" : '<div class="two" id="numRow"><div><div class="lblrow"><label class="lbl" for="ser">' + x.serial + ' *</label>' + INFO(x) + '</div><input id="ser" autocomplete="off" spellcheck="false"></div>' +
-      '<div><div class="lblrow"><label class="lbl" for="ord">' + x.order + ' *</label>' + INFO(x) + '</div><input id="ord" autocomplete="off" spellcheck="false"></div></div>') +
-      (mem.sel ? exFilesHtml(x, mem.sel.files) : "") + '<label class="lbl" for="file">' + x.file + ' *</label><label class="drop" id="drop"><input type="file" id="file"' + (ios ? "" : "") + '><span id="fileT"></span></label>' +
-      (ios ? '<p class="ioshint" id="iosHint">' + esc(OE.fmt(x.iosHint, { s: OE.fs.shareName() })) + "</p>" : "") +
-      '<button type="button" class="btn sec latest" id="latest">' + (ios ? x.iosPick : x.latest) + '</button><div id="latestBox" class="latestbox"></div>' +
-      (ios ? "" : '<div class="src" id="srcBox"></div>') +
+      num +
+      (mem.sel ? exFilesHtml(x, mem.sel.files) : "") + fileUi +
       '<label class="lbl">' + x.dateNow + '</label><div class="now" id="now"></div>' +
       '</div><div class="col side"><figure class="prod" id="prod"></figure><div class="btns underphoto"><button class="btn pri" id="save">' + x.save + '</button></div><p class="hint" id="pathP"></p></div></div>' +
       '<div id="err"></div>';
@@ -424,7 +435,7 @@
       var fn = famName(f), sn = subName(f);
       $("pathP").innerHTML = fn && d ? "📁 " + esc(OE.fs.label()) + (sn && f.file ? "<br>📄 " + esc(OE.fs.paramName(fn, sn, f.dossier, new Date(), f.file.name)) : "") : "";
       if ($("file") && OE.fs.extList) $("file").accept = OE.fs.extList(f).join(",");
-      $("fileT").innerHTML = f.file ? "📎 <b>" + esc(f.file.name) + "</b> (" + Math.max(1, Math.round(f.file.size / 1024)) + " kB)" : (OE.fs.state === "ios" ? x.iosPick : x.fileDrop);
+      if ($("fileT")) $("fileT").innerHTML = f.file ? "📎 <b>" + esc(f.file.name) + "</b> (" + Math.max(1, Math.round(f.file.size / 1024)) + " kB)" : (OE.fs.state === "ios" ? x.iosPick : x.fileDrop);
     }
     function takeFile(file) {
       if (!file) return;
@@ -447,7 +458,7 @@
         $("exist").innerHTML = '<div class="okmsg found" id="found"><b>' + x.existH + "</b><br>" + esc(OE.fmt(x.existP, { f: fn, d: OE.safeName(f.dossier), t: m.updatedHuman || "" })) +
           '<div class="btns"><button class="btn ok" id="load">' + x.existLoad + "</button></div></div>";
         OE.bind("load", function () {
-          f.serial = m.serial || ""; f.order = m.order || ""; if ($("ser")) { $("ser").value = f.serial; $("ord").value = f.order; }
+          f.serial = m.serial || ""; f.order = m.order || ""; if ($("ser")) $("ser").value = f.serial; if ($("ord")) $("ord").value = f.order;
           if (m.submodel && !esa()) { var l = cat[f.fam] || []; if (l.some(function (s) { return s.id === m.submodel; })) f.sub = m.submodel; else { f.sub = C.OTHER; f.subOther = m.submodel; $("subO").value = f.subOther; } sub.value = f.sub; }
           $("exist").innerHTML = '<div class="okmsg" id="loaded">✓ ' + x.loaded + "</div>" + exFilesHtml(x, m.files); upd();
         });
@@ -455,9 +466,17 @@
     }
     mem.lastCheck = null; fam.value = f.fam; fillSubs();
     $("famO").value = f.famOther; $("subO").value = f.subOther; $("dos").value = f.dossier;
-    if ($("ser")) { $("ser").value = f.serial; $("ord").value = f.order; }
+    if ($("ser")) $("ser").value = f.serial;
+    if ($("ord")) $("ord").value = f.order;
     function unsel() { if (mem.sel) { mem.sel = null; var e = $("exFiles"); if (e) e.remove(); drawSearch(); } }
-    fam.onchange = function () { unsel(); f.fam = fam.value; f.sub = esa() ? (f.fam || "") : ""; fillSubs(); if (f.file && OE.fs.allowedExt && !OE.fs.allowedExt(f.file.name, f)) { f.file = null; OE.err(OE.fmt(x.badExt, { e: OE.fs.extList(f).join(", ") })); } upd(); checkExisting(); };
+    fam.onchange = function () {
+      unsel();
+      var before = OE.productRules(f);
+      f.fam = fam.value; f.sub = esa() ? (f.fam || "") : "";
+      var after = OE.productRules(f);
+      if (before.file !== after.file || before.serial !== after.serial || before.order !== after.order) { SC.form(); return; }
+      fillSubs(); if (f.file && OE.fs.allowedExt && !OE.fs.allowedExt(f.file.name, f)) { f.file = null; OE.err(OE.fmt(x.badExt, { e: OE.fs.extList(f).join(", ") })); } upd(); checkExisting();
+    };
     sub.onchange = function () { f.sub = sub.value; upd(); };
     $("famO").oninput = function () { f.famOther = this.value; upd(); };
     $("famO").onchange = checkExisting;
@@ -466,21 +485,23 @@
     $("dos").onchange = checkExisting;
     if ($("ser")) $("ser").oninput = function () { f.serial = this.value; };
     if ($("ord")) $("ord").oninput = function () { f.order = this.value; };
-    $("file").onchange = function () { if (this.files[0]) takeFile(this.files[0]); };
-    var dr = $("drop");
-    dr.ondragover = function (e) { e.preventDefault(); dr.classList.add("over"); };
-    dr.ondragleave = function () { dr.classList.remove("over"); };
-    dr.ondrop = function (e) { e.preventDefault(); dr.classList.remove("over"); var fl = e.dataTransfer.files; if (fl && fl[0]) takeFile(fl[0]); };
+    if ($("file")) {
+      $("file").onchange = function () { if (this.files[0]) takeFile(this.files[0]); };
+      var dr = $("drop");
+      dr.ondragover = function (e) { e.preventDefault(); dr.classList.add("over"); };
+      dr.ondragleave = function () { dr.classList.remove("over"); };
+      dr.ondrop = function (e) { e.preventDefault(); dr.classList.remove("over"); var fl = e.dataTransfer.files; if (fl && fl[0]) takeFile(fl[0]); };
+    }
     OE.bind("whoEdit", function () { OE._techBack = "form"; OE.go("tech"); });
-    OE.bind("latest", function () { if (ios) { try { $("file").click(); } catch (e) {} return; } latestParam(x, function (file) { f.file = file; upd(); }); });
-    if (!ios) drawSources(x);
+    if ($("latest")) OE.bind("latest", function () { if (ios) { try { $("file").click(); } catch (e) {} return; } latestParam(x, function (file) { f.file = file; upd(); }); });
+    if (!ios && rules.file) drawSources(x);
     function tick() { if ($("now")) $("now").textContent = OE.human(new Date()); }
     tick(); clearInterval(mem.tick); mem.tick = setInterval(tick, 15000);
     $("srchT").onclick = function () { setSearch(!mem.srchOpen); };
     upd(); numTip(); drawSearch(); scan(); if (f.dossier && f.fam && !mem.sel) checkExisting();
     if (OE.smxMount) OE.smxMount();
     OE.bind("save", function () { save(x, f); });
-    if (mem.autorunLatest) { mem.autorunLatest = false; latestParam(x, function (file) { f.file = file; upd(); }); }
+    if (mem.autorunLatest && rules.file) { mem.autorunLatest = false; latestParam(x, function (file) { f.file = file; upd(); }); }
   };
 
   /* ---------- "Laatste parameterfile ophalen" ---------- */
@@ -566,16 +587,26 @@
 
   /* ---------- save ---------- */
   function save(x, f) {
-    var fn = famName(f), sn = subName(f), F = OE.fs, missing = [];
+    var fn = famName(f), sn = subName(f), F = OE.fs, missing = [], rules = OE.productRules(f);
     if (esa() && fn) sn = fn;
     var req = [[fn, esa() ? x.system : x.family], [sn, esa() ? x.system : x.sub], [OE.safeName(f.dossier), x.dossier]];
-    if (!esa()) req.push([f.serial.trim(), x.serial], [f.order.trim(), x.order]);
-    req.push([f.file, x.needFile]);
+    if (rules.serial) req.push([f.serial.trim(), x.serial]);
+    if (rules.order) req.push([f.order.trim(), x.order]);
+    if (rules.file) req.push([f.file, x.needFile]);
     req.forEach(function (p) { if (!p[0]) missing.push(p[1]); });
     if (missing.length) { OE.err(OE.fmt(x.need, { f: missing.join(", ") })); return; }
-    if (f.file && F.allowedExt && !F.allowedExt(f.file.name, f)) { OE.err(OE.fmt(x.badExt, { e: F.extList(f).join(", ") })); return; }
+    if (rules.file && f.file && F.allowedExt && !F.allowedExt(f.file.name, f)) { OE.err(OE.fmt(x.badExt, { e: F.extList(f).join(", ") })); return; }
     OE.err("");
-    var now = new Date(), pname = F.paramName(fn, sn, f.dossier, now, f.file.name);
+    var now = new Date();
+    if (!rules.file) {
+      if (F.state === "ios") { doSaveIos(x, f, fn, sn, now, ""); return; }
+      F.ensure().then(function (ok) {
+        if (!ok) { OE.go("folder"); return; }
+        doSave(x, f, fn, sn, now, "");
+      }).catch(function (e) { OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
+      return;
+    }
+    var pname = F.paramName(fn, sn, f.dossier, now, f.file.name);
     if (F.state === "ios") { doSaveIos(x, f, fn, sn, now, pname); return; }
     F.ensure().then(function (ok) {
       if (!ok) { OE.go("folder"); return; }
@@ -586,47 +617,53 @@
     }).catch(function (e) { OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
   function doSave(x, f, fn, sn, now, pname) {
-    var F = OE.fs, b = $("save"), S = OE.S, r = { pname: pname, deleted: [], overwrote: false }, dir;
+    var F = OE.fs, b = $("save"), S = OE.S, rules = OE.productRules(f), r = { pname: pname || "", deleted: [], overwrote: false }, dir;
     b.disabled = true; b.textContent = x.saving; OE.busy = true; // offline.js waits with an update reload while busy
     var info = subInfo(f), img = info && info.img, example = !!(info && info.example);
     if (!info && OE.catalog()[f.fam] && !esa()) { img = exampleFor(f.fam); example = true; }
-    F.dossierDir(fn, f.dossier, true).then(function (d) { dir = d; return F.exists(dir, pname); })
-      .then(function (ex) { r.overwrote = ex; return F.write(dir, pname, f.file); })
-      .then(function () { return F.listParams(dir, fn, f.dossier); })
-      .then(function (list) {
-        // retention per extension group: only the group of the new file can exceed the limit
-        var rt = F.retain(list), old = rt.drop; r.deleted = old.map(function (o) { return o.name; });
-        return old.reduce(function (p, o) { return p.then(function () { return dir.removeEntry(o.name); }); }, Promise.resolve()).then(function () { return rt.keep; });
-      })
-      .then(function (files) {
+    var start = F.dossierDir(fn, f.dossier, true).then(function (d) { dir = d; });
+    var chain = rules.file
+      ? start.then(function () { return F.exists(dir, pname); })
+        .then(function (ex) { r.overwrote = ex; return F.write(dir, pname, f.file); })
+        .then(function () { return F.listParams(dir, fn, f.dossier); })
+        .then(function (list) {
+          // retention per extension group: only the group of the new file can exceed the limit
+          var rt = F.retain(list), old = rt.drop; r.deleted = old.map(function (o) { return o.name; });
+          return old.reduce(function (p, o) { return p.then(function () { return dir.removeEntry(o.name); }); }, Promise.resolve()).then(function () { return rt.keep; });
+        })
+      : start.then(function () { return []; });
+    chain.then(function (files) {
         r.files = files; r.pdfName = F.pdfName(fn, sn, f.dossier);
         var meta = { app: C.APP, family: fn, submodel: sn, dossier: OE.safeName(f.dossier), dossierInput: f.dossier,
           technician: S.tech.first + " " + S.tech.last, updated: now.toISOString(), updatedHuman: OE.human(now), pdf: r.pdfName, files: files };
-        if (!esa()) { meta.serial = f.serial.trim(); meta.order = f.order.trim(); }
+        if (rules.serial) meta.serial = f.serial.trim();
+        if (rules.order) meta.order = f.order.trim();
         if (mem.smxClient) meta.servicemax = { wo: mem.smxClient.wo, account: mem.smxClient.account, adres: mem.smxClient.adres, contact: mem.smxClient.contact, product: mem.smxClient.product };
         return (img ? OE.loadImage(modelSrc(img)).catch(function () { return null; }) : Promise.resolve(null)).then(function (im) {
-          var blob = OE.buildPdf({ family: fn, sub: sn, dossier: OE.safeName(f.dossier), serial: meta.serial || "", order: meta.order || "", noNumbers: esa(), tech: meta.technician, updated: now, files: files, img: im, example: example, smx: meta.servicemax });
+          var blob = OE.buildPdf({ family: fn, sub: sn, dossier: OE.safeName(f.dossier), serial: meta.serial || "", order: meta.order || "", noNumbers: !(rules.serial || rules.order), tech: meta.technician, updated: now, files: files, img: im, example: example, smx: meta.servicemax });
           mem.pdfBlob = blob;
           return F.write(dir, r.pdfName, blob).then(function () { return F.write(dir, F.metaName(fn, sn, f.dossier), new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" })); });
         });
       })
-      .then(function () { return F.storeParam(pname, f.file); })
-      .then(function () { r.paramCopy = pname; })
+      .then(function () { if (!rules.file) return; return F.storeParam(pname, f.file).then(function () { r.paramCopy = pname; }); })
       .then(function () { OE.busy = false; r.folder = F.label(); mem.result = r; mem.sel = null; mem.dq = ""; OE.rescan(); OE.go("result"); })
       .catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
-  /* iPhone/iPad: no directory handle. Rename in memory, then share sheet or download into TechTip. */
+  /* iPhone/iPad: no directory handle. Rename in memory, then share sheet or download into TechTip.
+     Products without a parameter file (Tané) share the PDF only. */
   function doSaveIos(x, f, fn, sn, now, pname) {
-    var b = $("save"), S = OE.S, info = subInfo(f), img = info && info.img, example = !!(info && info.example);
+    var b = $("save"), S = OE.S, rules = OE.productRules(f), info = subInfo(f), img = info && info.img, example = !!(info && info.example);
     b.disabled = true; b.textContent = x.saving; OE.busy = true;
-    var files = [{ name: pname, stamp: OE.stamp(now), ext: OE.fs.extKey(pname) }];
+    var files = rules.file ? [{ name: pname, stamp: OE.stamp(now), ext: OE.fs.extKey(pname) }] : [];
     (img ? OE.loadImage(modelSrc(img)).catch(function () { return null; }) : Promise.resolve(null)).then(function (im) {
-      var blob = OE.buildPdf({ family: fn, sub: sn, dossier: OE.safeName(f.dossier), serial: esa() ? "" : f.serial.trim(), order: esa() ? "" : f.order.trim(), noNumbers: esa(), tech: S.tech.first + " " + S.tech.last, updated: now, files: files, img: im, example: example, smx: mem.smxClient });
+      var serial = rules.serial ? f.serial.trim() : "", order = rules.order ? f.order.trim() : "";
+      var blob = OE.buildPdf({ family: fn, sub: sn, dossier: OE.safeName(f.dossier), serial: serial, order: order, noNumbers: !(rules.serial || rules.order), tech: S.tech.first + " " + S.tech.last, updated: now, files: files, img: im, example: example, smx: mem.smxClient });
       mem.pdfBlob = blob;
       var pdfName = OE.fs.pdfName(fn, sn, f.dossier);
-      mem.shareFiles = [new File([f.file], pname, { type: f.file.type || "application/octet-stream" }), new File([blob], pdfName, { type: "application/pdf" })];
+      var pdfFile = new File([blob], pdfName, { type: "application/pdf" });
+      mem.shareFiles = rules.file ? [new File([f.file], pname, { type: f.file.type || "application/octet-stream" }), pdfFile] : [pdfFile];
       OE.busy = false;
-      mem.result = { pname: pname, pdfName: pdfName, deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.shareName() + "\\General\\Upload\\projecten\\" + OE.fs.paramDirName() };
+      mem.result = { pname: rules.file ? pname : "", pdfName: pdfName, deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.shareName() + "\\General\\Upload\\projecten\\" + OE.fs.paramDirName() };
       mem.sel = null; OE.go("result");
     }).catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
@@ -637,22 +674,23 @@
     if (!r) { OE.go("form"); return; }
     var h = '<div class="check">✓</div><h2 class="q center">' + x.resH + '</h2><ul class="list" id="res">' +
       "<li><span><b>" + x.resFolder + "</b>📁 " + esc(r.folder) + "</span></li>" +
-      "<li><span><b>" + x.resFile + '</b><span id="rFile">' + esc(r.pname) + "</span>" + (r.overwrote ? '<em class="hint">' + x.resOver + "</em>" : "") + "</span></li>" +
+      (r.pname ? "<li><span><b>" + x.resFile + '</b><span id="rFile">' + esc(r.pname) + "</span>" + (r.overwrote ? '<em class="hint">' + x.resOver + "</em>" : "") + "</span></li>" : "") +
       "<li><span><b>" + x.resPdf + '</b><span id="rPdf">' + esc(r.pdfName) + "</span></span></li>" +
       "<li><span><b>" + x.resMeta + "</b>" + esc(C.META) + "</span></li>" +
       (r.paramCopy ? "<li><span><b>" + esc(OE.fmt(x.resParam, { p: OE.fs.paramDirName() })) + "</b><span id=\"rParam\">" + esc(r.paramCopy) + "</span></span></li>" : "") +
-      (r.ios ? '<li><span><p class="ioshint" id="iosHint">' + esc(OE.fmt(x.iosHint, { s: OE.fs.shareName() })) + "</p></span></li>" : "") +
+      (r.ios && r.pname ? '<li><span><p class="ioshint" id="iosHint">' + esc(OE.fmt(x.iosHint, { s: OE.fs.shareName() })) + "</p></span></li>" : "") +
       (r.deleted.length ? '<li class="del"><span><b>' + x.resDel + '</b><span id="rDel">🗑 ' + r.deleted.map(esc).join("<br>🗑 ") + "</span></span></li>" : "") +
-      "</ul><h3 class=\"sub\">" + x.resList + '</h3><div id="rList">' + groupedHtml(x, r.files, true) + "</div>" +
+      "</ul>" + ((r.files && r.files.length) ? '<h3 class="sub">' + x.resList + '</h3><div id="rList">' + groupedHtml(x, r.files, true) + "</div>" : "") +
       '<div class="btns"><button class="btn sec" id="newD">' + x.newDev + '</button>' +
-      (r.ios ? '<a class="btn sec" id="iosFileDl">' + x.iosDown + '</a><a class="btn sec" id="iosPdfDl">' + x.iosPdf + "</a>" + (navigator.share ? '<button class="btn pri" id="iosShare">' + x.iosShare + "</button>" : "") : "") +
+      (r.ios ? (r.pname ? '<a class="btn sec" id="iosFileDl">' + x.iosDown + "</a>" : "") + '<a class="btn sec" id="iosPdfDl">' + x.iosPdf + "</a>" + (navigator.share ? '<button class="btn pri" id="iosShare">' + x.iosShare + "</button>" : "") : "") +
       '<button class="btn pri" id="openP">' + x.openPdf + "</button></div>";
     $("card").innerHTML = h;
     OE.bind("newD", function () { iosStandardLine(); mem.form = blank(); mem.result = null; mem.sel = null; mem.srchOpen = false; OE.go("form", -1); });
     OE.bind("openP", function () { if (!mem.pdfBlob) return; var u = URL.createObjectURL(mem.pdfBlob); window.open(u, "_blank"); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); });
     if (r.ios && mem.shareFiles) {
       function link(id, file) { var a = $(id); if (!a || !file) return; a.href = URL.createObjectURL(file); a.download = file.name; }
-      link("iosFileDl", mem.shareFiles[0]); link("iosPdfDl", mem.shareFiles[1]);
+      if (r.pname) { link("iosFileDl", mem.shareFiles[0]); link("iosPdfDl", mem.shareFiles[1]); }
+      else link("iosPdfDl", mem.shareFiles[0]);
       OE.bind("iosShare", function () {
         var files = mem.shareFiles;
         var go = function () { navigator.share({ files: files, title: C.APP }).catch(function () {}); };
