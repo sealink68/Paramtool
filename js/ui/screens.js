@@ -629,6 +629,32 @@
   }
 
   /* ---------- save ---------- */
+  function buildMeta(f, fn, sn, now, files, pdfName) {
+    var S = OE.S, rules = OE.productRules(f);
+    var meta = { app: C.APP, family: fn, submodel: sn, dossier: OE.safeName(f.dossier), dossierInput: f.dossier,
+      technician: S.tech.first + " " + S.tech.last, updated: now.toISOString(), updatedHuman: OE.human(now), pdf: pdfName, files: files };
+    if (rules.serial) meta.serial = f.serial.trim();
+    if (rules.order) meta.order = f.order.trim();
+    if (mem.smxClient) meta.servicemax = { wo: mem.smxClient.wo, account: mem.smxClient.account, adres: mem.smxClient.adres, contact: mem.smxClient.contact, product: mem.smxClient.product };
+    return meta;
+  }
+  function namedFile(data, name, type) {
+    return new File([data], name, { type: type || (data && data.type) || "application/octet-stream" });
+  }
+  /* Every file of this dossier, under the same names the PC save writes. */
+  function readMailFiles(dir, r) {
+    var names = (r.files || []).map(function (f) { return f.name; });
+    if (r.pdfName && names.indexOf(r.pdfName) < 0) names.push(r.pdfName);
+    if (r.metaName && names.indexOf(r.metaName) < 0) names.push(r.metaName);
+    return names.reduce(function (p, name) {
+      return p.then(function (out) {
+        return dir.getFileHandle(name).then(function (fh) { return fh.getFile(); }).then(function (file) {
+          out.push(namedFile(file, name, file.type));
+          return out;
+        });
+      });
+    }, Promise.resolve([]));
+  }
   function save(x, f) {
     var fn = famName(f), sn = subName(f), F = OE.fs, missing = [], rules = OE.productRules(f);
     if (esa() && fn) sn = fn;
@@ -660,7 +686,7 @@
     }).catch(function (e) { OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
   function doSave(x, f, fn, sn, now, pname) {
-    var F = OE.fs, b = $("save"), S = OE.S, rules = OE.productRules(f), r = { pname: pname || "", deleted: [], overwrote: false }, dir;
+    var F = OE.fs, b = $("save"), rules = OE.productRules(f), r = { pname: pname || "", deleted: [], overwrote: false }, dir;
     b.disabled = true; b.textContent = x.saving; OE.busy = true; // offline.js waits with an update reload while busy
     var info = subInfo(f), img = info && info.img, example = !!(info && info.example);
     if (!info && OE.catalog()[f.fam] && !esa()) { img = exampleFor(f.fam); example = true; }
@@ -677,11 +703,7 @@
       : start.then(function () { return []; });
     chain.then(function (files) {
         r.files = files; r.pdfName = F.pdfName(fn, sn, f.dossier); r.metaName = F.metaName(fn, sn, f.dossier);
-        var meta = { app: C.APP, family: fn, submodel: sn, dossier: OE.safeName(f.dossier), dossierInput: f.dossier,
-          technician: S.tech.first + " " + S.tech.last, updated: now.toISOString(), updatedHuman: OE.human(now), pdf: r.pdfName, files: files };
-        if (rules.serial) meta.serial = f.serial.trim();
-        if (rules.order) meta.order = f.order.trim();
-        if (mem.smxClient) meta.servicemax = { wo: mem.smxClient.wo, account: mem.smxClient.account, adres: mem.smxClient.adres, contact: mem.smxClient.contact, product: mem.smxClient.product };
+        var meta = buildMeta(f, fn, sn, now, files, r.pdfName);
         return (img ? OE.loadImage(modelSrc(img)).catch(function () { return null; }) : Promise.resolve(null)).then(function (im) {
           var blob = OE.buildPdf({ family: fn, sub: sn, dossier: OE.safeName(f.dossier), serial: meta.serial || "", order: meta.order || "", noNumbers: !(rules.serial || rules.order), tech: meta.technician, updated: now, files: files, img: im, example: example, smx: meta.servicemax });
           mem.pdfBlob = blob;
@@ -689,28 +711,76 @@
         });
       })
       .then(function () { if (!rules.file) return; return F.storeParam(pname, f.file).then(function () { r.paramCopy = pname; }); })
-      .then(function () { OE.busy = false; r.folder = F.winFolder(); mem.result = r; mem.sel = null; mem.dq = ""; OE.rescan(); OE.go("result"); })
+      .then(function () { return readMailFiles(dir, r); })
+      .then(function (mail) { OE.busy = false; mem.mailFiles = mail; r.folder = F.winFolder(); mem.result = r; mem.sel = null; mem.dq = ""; OE.rescan(); OE.go("result"); })
       .catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
   /* iPhone/iPad: no directory handle. Rename in memory, then share sheet or download into TechTip.
      Products without a parameter file (Tané) share the PDF only. */
   function doSaveIos(x, f, fn, sn, now, pname) {
-    var b = $("save"), S = OE.S, rules = OE.productRules(f), info = subInfo(f), img = info && info.img, example = !!(info && info.example);
+    var b = $("save"), rules = OE.productRules(f), info = subInfo(f), img = info && info.img, example = !!(info && info.example);
     b.disabled = true; b.textContent = x.saving; OE.busy = true;
     var files = rules.file ? [{ name: pname, stamp: OE.stamp(now), ext: OE.fs.extKey(pname) }] : [];
     (img ? OE.loadImage(modelSrc(img)).catch(function () { return null; }) : Promise.resolve(null)).then(function (im) {
-      var serial = rules.serial ? f.serial.trim() : "", order = rules.order ? f.order.trim() : "";
-      var blob = OE.buildPdf({ family: fn, sub: sn, dossier: OE.safeName(f.dossier), serial: serial, order: order, noNumbers: !(rules.serial || rules.order), tech: S.tech.first + " " + S.tech.last, updated: now, files: files, img: im, example: example, smx: mem.smxClient });
-      mem.pdfBlob = blob;
       var pdfName = OE.fs.pdfName(fn, sn, f.dossier);
-      var pdfFile = new File([blob], pdfName, { type: "application/pdf" });
-      mem.shareFiles = rules.file ? [new File([f.file], pname, { type: f.file.type || "application/octet-stream" }), pdfFile] : [pdfFile];
+      var metaName = OE.fs.metaName(fn, sn, f.dossier);
+      var meta = buildMeta(f, fn, sn, now, files, pdfName);
+      var blob = OE.buildPdf({ family: fn, sub: sn, dossier: OE.safeName(f.dossier), serial: meta.serial || "", order: meta.order || "", noNumbers: !(rules.serial || rules.order), tech: meta.technician, updated: now, files: files, img: im, example: example, smx: meta.servicemax });
+      mem.pdfBlob = blob;
+      var pdfFile = namedFile(blob, pdfName, "application/pdf");
+      var metaFile = namedFile(new Blob([JSON.stringify(meta, null, 2)], { type: "application/json" }), metaName, "application/json");
+      var paramFile = rules.file ? namedFile(f.file, pname, f.file.type) : null;
+      mem.shareFiles = paramFile ? [paramFile, pdfFile] : [pdfFile];
+      mem.mailFiles = paramFile ? [paramFile, pdfFile, metaFile] : [pdfFile, metaFile];
       OE.busy = false;
-      mem.result = { pname: rules.file ? pname : "", pdfName: pdfName, metaName: OE.fs.metaName(fn, sn, f.dossier), deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.winFolder() };
+      mem.result = { pname: rules.file ? pname : "", pdfName: pdfName, metaName: metaName, deleted: [], overwrote: false, files: files, ios: true, folder: OE.fs.winFolder() };
       mem.sel = null; OE.go("result");
     }).catch(function (e) { OE.busy = false; b.disabled = false; b.textContent = x.save; OE.err(OE.fmt(x.saveErr, { e: e.message || e })); });
   }
 
+  function downloadNamed(file) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  }
+  function outlookUrl(up) {
+    var q = "to=" + encodeURIComponent(up.to) + "&subject=" + encodeURIComponent(up.subject);
+    var ua = navigator.userAgent || "";
+    if ((OE.ios && OE.ios()) || /Android/i.test(ua)) return "ms-outlook://compose?" + q;
+    return "https://outlook.office.com/mail/deeplink/compose?" + q;
+  }
+  function showTechTip(box, text, url) {
+    if (!box) return;
+    box.hidden = false;
+    box.textContent = url ? text + " " + url : text;
+  }
+  /* Mail the dossier files so Power Automate can drop them in TechTip. */
+  function sendToTechTip(x) {
+    var up = C.TECHTIP_UPLOAD, files = mem.mailFiles || [], box = $("techTipHint");
+    if (!files.length) { showTechTip(box, x.techTipNone); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(up.to).then(function () { OE.toast(x.copied); }, function () { OE.copyText(up.to); });
+    else OE.copyText(up.to);
+    var hint = OE.fmt(x.techTipHint, { to: up.to, s: up.subject });
+    var can = false;
+    try { can = !!(navigator.canShare && navigator.canShare({ files: files })); } catch (e) { can = false; }
+    function fallback() {
+      files.forEach(downloadNamed);
+      var url = outlookUrl(up);
+      var opened = null;
+      try { opened = window.open(url, "_blank"); } catch (e2) { opened = null; }
+      showTechTip(box, OE.fmt(x.techTipFallback, { to: up.to, s: up.subject }), opened ? "" : url);
+    }
+    if (!can) { fallback(); return; }
+    showTechTip(box, hint);
+    navigator.share({ files: files, title: up.subject, text: hint }).catch(function (e) {
+      if (e && e.name === "AbortError") return;
+      fallback();
+    });
+  }
   /* ---------- result ---------- */
   SC.result = function () {
     var x = OE.t(), r = mem.result;
@@ -724,13 +794,16 @@
       (r.ios && r.pname ? '<li><span><p class="ioshint" id="iosHint">' + esc(OE.fmt(x.iosHint, { s: OE.fs.shareName() })) + "</p></span></li>" : "") +
       (r.deleted.length ? '<li class="del"><span><b>' + x.resDel + '</b><span id="rDel">🗑 ' + r.deleted.map(esc).join("<br>🗑 ") + "</span></span></li>" : "") +
       "</ul>" + winNote(x) + ((r.files && r.files.length) ? '<h3 class="sub">' + x.resList + '</h3><div id="rList">' + groupedHtml(x, r.files, true) + "</div>" : "") +
+      '<p class="ioshint" id="techTipHint" hidden></p>' +
       '<div class="btns"><button class="btn sec" id="newD">' + x.newDev + '</button>' +
+      '<button class="btn sec" id="toTechTip">' + x.toTechTip + "</button>" +
       (r.ios ? (r.pname ? '<a class="btn sec" id="iosFileDl">' + x.iosDown + "</a>" : "") + '<a class="btn sec" id="iosPdfDl">' + x.iosPdf + "</a>" + (navigator.share ? '<button class="btn pri" id="iosShare">' + x.iosShare + "</button>" : "") : "") +
       '<button class="btn pri" id="openP">' + x.openPdf + "</button></div>";
     $("card").innerHTML = h;
     bindCopy($("card"));
     OE.bind("newD", function () { iosStandardLine(); mem.form = blank(); mem.result = null; mem.sel = null; mem.srchOpen = false; OE.go("form", -1); });
     OE.bind("openP", function () { if (!mem.pdfBlob) return; var u = URL.createObjectURL(mem.pdfBlob); window.open(u, "_blank"); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); });
+    OE.bind("toTechTip", function () { sendToTechTip(x); });
     if (r.ios && mem.shareFiles) {
       function link(id, file) { var a = $(id); if (!a || !file) return; a.href = URL.createObjectURL(file); a.download = file.name; }
       if (r.pname) { link("iosFileDl", mem.shareFiles[0]); link("iosPdfDl", mem.shareFiles[1]); }

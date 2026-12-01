@@ -379,6 +379,78 @@ with sync_playwright() as p:
       return !!(leaf && OE.fs.root===leaf && leaf.name==='PARAM' && Object.keys(leaf.c).length===0 && __log.filter(x=>String(x).indexOf('mkdir ')===0).length===0);
     }"""))
     ctx.close()
+    # Naar TechTip: share the dossier files, or download them and open Outlook
+    ctx,pg=page({}, picked=True)
+    ctx.grant_permissions(["clipboard-read","clipboard-write"])
+    wiz(pg); pg.wait_for_selector("#fam")
+    pg.select_option("#fam", label="Kentaur"); pg.select_option("#sub", index=1)
+    pg.fill("#dos","WO-TEST-MAIL"); pg.fill("#ser","SN-TEST"); pg.fill("#ord","ORD-TEST")
+    pg.set_input_files("#file", {"name":"p.xml","mimeType":"text/xml","buffer":b"<p/>"})
+    pg.click("#save"); pg.wait_for_selector("#toTechTip")
+    ok("Naar TechTip is on the result screen", pg.is_visible("#toTechTip") and pg.inner_text("#toTechTip")=="Naar TechTip")
+    pg.evaluate("""() => {
+      window.__shared = null; window.__opened = []; window.__dl = [];
+      var orig = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl.push(this.download); return orig.apply(this, arguments); };
+      navigator.canShare = function (d) { return !!(d && d.files && d.files.length); };
+      navigator.share = function (d) { window.__shared = { title: d.title, text: d.text || "", names: (d.files||[]).map(function (f) { return f.name; }) }; return Promise.resolve(); };
+      window.open = function (u) { window.__opened.push(String(u)); return {}; };
+    }""")
+    pg.click("#toTechTip"); pg.wait_for_selector("#techTipHint")
+    mail=pg.evaluate("window.__shared")
+    up=pg.evaluate("() => OE.CFG.TECHTIP_UPLOAD")
+    ok("share sends every dossier file with subject PARAM-UPLOAD", mail["title"]=="PARAM-UPLOAD" and "PARAM-UPLOAD" in mail["text"] and any(n.endswith(".xml") and "WO-TEST-MAIL" in n for n in mail["names"]) and any(n.endswith("_info.pdf") and "WO-TEST-MAIL" in n for n in mail["names"]) and any(n.endswith("_esc_info.json") and "WO-TEST-MAIL" in n for n in mail["names"]) and len(mail["names"])==3)
+    ok("share copies the Outlook address and shows the hint", pg.evaluate("navigator.clipboard.readText()")==up["to"] and up["to"] in pg.inner_text("#techTipHint") and "PARAM-UPLOAD" in pg.inner_text("#techTipHint") and "Outlook" in pg.inner_text("#techTipHint") and pg.evaluate("window.__opened.length")==0)
+    pg.evaluate("""() => {
+      window.__opened = []; window.__dl = [];
+      navigator.canShare = function () { return false; };
+    }""")
+    pg.click("#toTechTip")
+    opened=pg.evaluate("window.__opened")
+    dl=pg.evaluate("window.__dl")
+    ok("PC without share downloads the files and opens Outlook on the web", len(opened)==1 and opened[0].startswith("https://outlook.office.com/mail/deeplink/compose?") and "subject=PARAM-UPLOAD" in opened[0] and "mailto:" not in opened[0] and any(n.endswith("_esc_info.json") for n in dl) and any(n.endswith("_info.pdf") for n in dl) and any(n.endswith(".xml") for n in dl) and "gedownload" in pg.inner_text("#techTipHint"))
+    pg.evaluate("""() => {
+      window.__opened = []; window.__dl = [];
+      navigator.canShare = function () { return true; };
+      navigator.share = function () { return Promise.reject(Object.assign(new Error("no"), { name: "NotAllowedError" })); };
+    }""")
+    pg.click("#toTechTip"); pg.wait_for_function("() => window.__opened.length>0")
+    ok("a failed share falls back to Outlook", pg.evaluate("window.__opened")[0].startswith("https://outlook.office.com/mail/deeplink/compose?"))
+    pg.evaluate("""() => {
+      window.__opened = []; window.__dl = [];
+      navigator.share = function () { return Promise.reject(Object.assign(new Error("abort"), { name: "AbortError" })); };
+    }""")
+    pg.click("#toTechTip"); pg.wait_for_timeout(300)
+    ok("cancelling the share sheet does not download or open Outlook", pg.evaluate("window.__opened.length")==0 and pg.evaluate("window.__dl.length")==0)
+    ctx.close()
+    IOS="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+    ctx=b.new_context(service_workers="block", user_agent=IOS, viewport={"width":390,"height":844}); pg=ctx.new_page()
+    pg.add_init_script("sessionStorage.setItem('mockcfg','{}');sessionStorage.setItem('perm','granted');sessionStorage.setItem('dirPicked','1');")
+    pg.add_init_script(path="/workspace/esctest/mock.js"); pg.goto(URL)
+    ctx.grant_permissions(["clipboard-read","clipboard-write"])
+    wiz(pg); pg.click("#line button[data-line=ESC]"); pg.wait_for_selector("#ser")
+    pg.select_option("#fam", label="Kentaur"); pg.select_option("#sub", index=1)
+    pg.fill("#dos","WO-TEST-MAIL"); pg.fill("#ser","SN-TEST"); pg.fill("#ord","ORD-TEST")
+    pg.set_input_files("#file", {"name":"p.xml","mimeType":"text/xml","buffer":b"<p/>"})
+    pg.click("#save"); pg.wait_for_selector("#toTechTip")
+    ios_mail=pg.evaluate("""async () => {
+      var files=OE.mem.mailFiles||[];
+      var json=files.filter(function (f) { return /_esc_info\\.json$/.test(f.name); })[0];
+      var meta=json?JSON.parse(await json.text()):null;
+      return { names: files.map(function (f) { return f.name; }), meta: meta };
+    }""")
+    ok("iOS Naar TechTip includes the info json like the PC save", any(n.endswith("_esc_info.json") and "WO-TEST-MAIL" in n for n in ios_mail["names"]) and any(n.endswith("_info.pdf") for n in ios_mail["names"]) and any(n.endswith(".xml") for n in ios_mail["names"]) and ios_mail["meta"]["app"]=="Paramtool" and ios_mail["meta"]["dossier"]=="WO-TEST-MAIL" and ios_mail["meta"]["serial"]=="SN-TEST" and ios_mail["meta"]["pdf"].endswith("_info.pdf"))
+    pg.evaluate("""() => {
+      window.__opened = []; window.__dl = [];
+      var orig = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl.push(this.download); return orig.apply(this, arguments); };
+      navigator.canShare = function () { return false; };
+      window.open = function (u) { window.__opened.push(String(u)); return {}; };
+    }""")
+    pg.click("#toTechTip")
+    ios_url=pg.evaluate("window.__opened")
+    ok("iOS without share opens the Outlook app", len(ios_url)==1 and ios_url[0].startswith("ms-outlook://compose?") and "subject=PARAM-UPLOAD" in ios_url[0] and "joachim.lust%40dormakaba.com" in ios_url[0] and pg.evaluate("window.__dl.length")==3)
+    ctx.close()
     # manual file picker: start folder and Chrome id follow the selected device group
     ctx,pg=page({"sources":{"eeps":[["dev.eep",1]],"pavis96":[["old.xml",50]],"downloads":[["osi.dat",3]]}}, picked=True)
     wiz(pg); pg.wait_for_selector("#latest")
@@ -452,7 +524,7 @@ with sync_playwright() as p:
     ok("Proline picker accept is xml", pg.get_attribute("#file","accept")==".xml")
     ok("desktop hides the ServiceMax screenshot button", pg.query_selector("#smxBtn") is None)
     ok("desktop hides photo and open dossiers", pg.query_selector("#plateBtn") is None and pg.query_selector("#openBox") is None and pg.query_selector("#openSave") is None and "Open dossiers" not in pg.inner_text("#card"))
-    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.01-2")
+    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.01-3")
     ctx.close()
     ctx,pg=page({}, picked=True)
     wiz(pg); pg.wait_for_selector("#dos")

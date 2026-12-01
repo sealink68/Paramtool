@@ -10,6 +10,8 @@ OE.CFG = {
   PARAM_DIR: "param",           // one flat folder for ESC and ESA
   URL: "https://sealink68.github.io/Paramtool/",
   TECHTIP_WEB: "https://dorma.sharepoint.com/sites/TechTip/Shared Documents/General/Upload/projecten/param",
+  /* Naar TechTip mail. Change the address here if a shared mailbox replaces it. */
+  TECHTIP_UPLOAD: { to: "joachim.lust@dormakaba.com", subject: "PARAM-UPLOAD" },
   KEEP: 3,                      // parameter files kept per extension (case-insensitive) per dossier folder
   META: "_esc_info.json",
   PARAM_EXT: [".xml", ".prd", ".dat", ".kmc", ".eep", ".mot"], // union of every device type; per device see FILE_GROUPS[].ext
@@ -154,6 +156,10 @@ OE.T = {
     setWin: "Windows-pad", setWinPh: "C:\\Users\\<naam>\\dormakaba Group\\TechTip - Documenten",
     setWinHint: "Alleen je gebruikersnaam mag ook, bv. jan. Leeg = %USERPROFILE%. De map heet op elke pc TechTip - Documenten.",
     newDev: "➕ Nieuw toestel", openPdf: "📄 Open PDF", saveErr: "Opslaan mislukt: {e}",
+    toTechTip: "Naar TechTip",
+    techTipHint: "Adres gekopieerd. Kies Outlook en plak {to} in Aan als dat leeg is. Het onderwerp moet {s} bevatten. Verstuur daarna.",
+    techTipFallback: "De bestanden zijn gedownload. Hang ze aan de mail in Outlook. Aan: {to}. Het onderwerp moet {s} bevatten.",
+    techTipNone: "Geen bestanden om naar TechTip te sturen.",
     settings: "⚙ Instellingen", setH: "Instellingen", setName: "Naam technieker", setFolder: "Map", setLang: "Taal",
     srchH: "Bestaand dossier zoeken", srchClose: "Zoeken sluiten", srchPh: "Zoek op dossier, familie, model, serie- of ordernummer…",
     srchLoading: "Laden…", srchNone: "Nog geen dossiers in de map.", srchNoHit: "Geen dossier gevonden.", srchRefresh: "↻ Vernieuwen",
@@ -238,6 +244,10 @@ OE.T = {
     setWin: "Chemin Windows", setWinPh: "C:\\Users\\<nom>\\dormakaba Group\\TechTip - Documenten",
     setWinHint: "Le nom d'utilisateur seul suffit, p. ex. jan. Vide = %USERPROFILE%. Le dossier s'appelle TechTip - Documenten sur chaque PC.",
     newDev: "➕ Nouvel appareil", openPdf: "📄 Ouvrir le PDF", saveErr: "Échec de l'enregistrement : {e}",
+    toTechTip: "Vers TechTip",
+    techTipHint: "Adresse copiée. Choisissez Outlook et collez {to} dans À si c'est vide. L'objet doit contenir {s}. Envoyez ensuite.",
+    techTipFallback: "Les fichiers sont téléchargés. Joignez-les au message dans Outlook. À : {to}. L'objet doit contenir {s}.",
+    techTipNone: "Aucun fichier à envoyer vers TechTip.",
     settings: "⚙ Paramètres", setH: "Paramètres", setName: "Nom du technicien", setFolder: "Dossier", setLang: "Langue",
     srchH: "Rechercher un dossier existant", srchClose: "Fermer la recherche", srchPh: "Rechercher par dossier, famille, modèle, n° de série ou de commande…",
     srchLoading: "Chargement…", srchNone: "Aucun dossier dans le dossier pour l'instant.", srchNoHit: "Aucun dossier trouvé.", srchRefresh: "↻ Actualiser",
@@ -311,7 +321,8 @@ OE.HELP = {
     result: ["Overzicht van wat er in de map werd opgeslagen.",
       "• ‘Open PDF’ toont de infofiche (ook opgeslagen in de map).",
       "• ‘Nieuw toestel’ maakt het formulier leeg; je naam blijft bewaard.",
-      "• Klik op de map of op een bestandspad. ‘Gekopieerd ✓’ betekent dat het Windows-pad op het klembord staat."],
+      "• Klik op de map of op een bestandspad. ‘Gekopieerd ✓’ betekent dat het Windows-pad op het klembord staat.",
+      "• ‘Naar TechTip’ mailt alle bestanden van dit dossier (parameterbestand, PDF en infobestand) via Outlook. Kies Outlook, plak het adres in Aan als dat leeg is, en verstuur. Het onderwerp moet PARAM-UPLOAD bevatten. Zonder delen worden de bestanden gedownload en opent Outlook."],
     settings: ["Wijzig hier je naam, de gekozen map of de taal.",
       "• Windows-pad: je gebruikersnaam of C:\\Users\\<naam>\\dormakaba Group\\TechTip - Documenten. Die gesynchroniseerde map heet op elke pc ‘TechTip - Documenten’. Dit handmatige pad wint van het TechTip-setupscript.",
       "• Tech-gegevens toont wat het setupscript bewaarde (naam, e-mail, PC, pad, type, datum). ‘Wissen’ verwijdert alleen die gegevens uit deze browser."]
@@ -352,7 +363,8 @@ OE.HELP = {
     result: ["Aperçu de ce qui a été enregistré dans le dossier.",
       "• « Ouvrir le PDF » affiche la fiche (aussi enregistrée dans le dossier).",
       "• « Nouvel appareil » vide le formulaire ; votre nom est conservé.",
-      "• Cliquez sur le dossier ou sur un chemin de fichier. « Copié ✓ » signifie que le chemin Windows est dans le presse-papiers."],
+      "• Cliquez sur le dossier ou sur un chemin de fichier. « Copié ✓ » signifie que le chemin Windows est dans le presse-papiers.",
+      "• « Vers TechTip » envoie par Outlook tous les fichiers de ce dossier (fichier de paramètres, PDF et fichier d'infos). Choisissez Outlook, collez l'adresse dans À si c'est vide, et envoyez. L'objet doit contenir PARAM-UPLOAD. Sans partage, les fichiers sont téléchargés et Outlook s'ouvre."],
     settings: ["Modifiez ici votre nom, le dossier choisi ou la langue.",
       "• Chemin Windows : votre nom d'utilisateur ou C:\\Users\\<nom>\\dormakaba Group\\TechTip - Documenten. Ce dossier synchronisé s'appelle « TechTip - Documenten » sur chaque PC. Cette saisie manuelle l'emporte sur le script de configuration TechTip.",
       "• Données technicien affiche ce que le script a enregistré (nom, e-mail, PC, chemin, type, date). « Effacer » ne retire que ces données de ce navigateur."]
