@@ -56,11 +56,11 @@ with sync_playwright() as p:
                 return
     # 1 first use
     ctx,pg=page({})
-    pg.wait_for_selector("#setupBat")
-    ok("wizard step 1 promotes the setup script", "Stap 1: Download en start Paramtool_setup.bat" in pg.inner_text("#setupBat") and "Étape 1" in pg.inner_text("#setupBat") and "Behouden" in pg.inner_text("#wiz") and "Toch uitvoeren" in pg.inner_text("#wiz") and "Al gedaan, verder" in pg.inner_text("#wizNext"))
+    pg.wait_for_selector("#wiz[data-step=first]")
+    ok("wizard has no setup banner", pg.query_selector("#setupBat") is None and pg.query_selector("#setupBanner") is None and "Paramtool_setup.bat" not in pg.inner_text("#wiz") and "Al gedaan, verder" in pg.inner_text("#wizNext"))
     wiz(pg, first="Jan", last="Peeters", until="share")
     pg.wait_for_selector("#pick"); ok("first use: wizard share step", "TechTip - Documenten" in pg.inner_text("#pick") and pg.get_attribute("#wiz","data-step")=="share")
-    ok("wizard offers the setup script", "Paramtool_setup.bat" in (pg.get_attribute("#setupBat","href") or ""))
+    ok("share step has no setup banner", pg.query_selector("#setupBat") is None and "Paramtool_setup.bat" not in pg.inner_text("#wiz"))
     ok("share hint shows the TechTip path", "dormakaba Group\\TechTip - Documenten" in pg.inner_text("#shareHint") and "TechTip - Documents" in pg.inner_text("#shareHint") and "projecten\\param" in pg.inner_text("#shareHint"))
     pg.click("#pick"); pg.wait_for_selector("#wiz[data-step=docs]")
     ok("TechTip picker remembers an id and starts in documents", "picker:techtip" in pg.evaluate("__log") and "start:documents" in pg.evaluate("__log"))
@@ -402,7 +402,7 @@ with sync_playwright() as p:
     ok("Proline picker accept is xml", pg.get_attribute("#file","accept")==".xml")
     ok("desktop hides the ServiceMax screenshot button", pg.query_selector("#smxBtn") is None)
     ok("desktop hides photo and open dossiers", pg.query_selector("#plateBtn") is None and pg.query_selector("#openBox") is None and pg.query_selector("#openSave") is None and "Open dossiers" not in pg.inner_text("#card"))
-    ok("footer shows the version", pg.inner_text("#ver")=="v2026.11.29-3")
+    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.01-1")
     ctx.close()
     ctx,pg=page({}, picked=True)
     wiz(pg); pg.wait_for_selector("#dos")

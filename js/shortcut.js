@@ -1,8 +1,7 @@
 /* shortcut.js – keep the Paramtool desktop shortcut on the dormakaba icon.
-   Setup (Paramtool_setup.bat) writes %LOCALAPPDATA%\Paramtool\paramtool.ico and sets
-   the .lnk IconLocation. Technicians who already have the old shortcut never re-run
-   that script: on Windows, after the app is in use, one Desktop-folder grant lets
-   every later start repair Paramtool.lnk when its icon is missing or wrong. */
+   TechTip Setup v1.4 writes the Chrome shortcuts (with ?setup=). On Windows, after
+   the app is in use, one Desktop-folder grant lets every later start repair
+   Paramtool.lnk when its icon is missing or wrong. */
 "use strict";
 (function (OE) {
   var APP = "https://sealink68.github.io/Paramtool/";

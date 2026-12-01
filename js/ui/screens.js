@@ -89,18 +89,11 @@
   function wizFrame(n, total, inner) {
     return '<div class="narrow" id="wiz" data-step="' + mem.wiz.step + '"><p class="wstep">' + esc(OE.fmt(W("wizStep"), { n: n, t: total })) + "</p>" + inner + "</div>";
   }
-  function setupBanner() {
-    if (OE.ios && OE.ios()) return "";
-    return '<div class="batban" id="setupBanner"><a class="btn pri big" id="setupBat" href="Paramtool_setup.bat" download>Stap 1: Download en start Paramtool_setup.bat<small>Étape 1 : Télécharger et lancer Paramtool_setup.bat</small></a>' +
-      '<p class="hint">NL: Maakt de mappen en een bureaubladsnelkoppeling. Chrome: ‘Behouden’. SmartScreen: ‘Meer info’ &gt; ‘Toch uitvoeren’.<br>FR: Crée les dossiers et un raccourci sur le bureau. Chrome : « Conserver ». SmartScreen : « Informations complémentaires » &gt; « Exécuter quand même ».</p></div>';
-  }
-  OE.setupBanner = setupBanner;
-  function batLink() { return setupBanner(); }
   SC.setup = function () {
     if (!mem.wiz || !mem.wiz.step) mem.wiz = { step: OE._setupRedo ? "first" : resumeStep() };
     var S = OE.S, step = mem.wiz.step, x = OE.S.lang ? OE.t() : null, F = OE.fs;
     if (step === "first") {
-      $("card").innerHTML = wizFrame(1, 4, setupBanner() + '<h2 class="q">' + esc(W("wizFirst")) + '</h2><label class="lbl" for="fn">' + esc(W("wizFirst")) + '</label><input id="fn" autocomplete="given-name" value="' + esc(S.tech.first || "") + '"><div id="err"></div><div class="btns"><button class="btn sec" id="wizNext">Al gedaan, verder / Déjà fait, continuer</button></div>');
+      $("card").innerHTML = wizFrame(1, 4, '<h2 class="q">' + esc(W("wizFirst")) + '</h2><label class="lbl" for="fn">' + esc(W("wizFirst")) + '</label><input id="fn" autocomplete="given-name" value="' + esc(S.tech.first || "") + '"><div id="err"></div><div class="btns"><button class="btn sec" id="wizNext">Al gedaan, verder / Déjà fait, continuer</button></div>');
       $("fn").onkeydown = function (e) { if (e.key === "Enter") $("wizNext").click(); };
       OE.bind("wizNext", function () {
         var v = $("fn").value.replace(/\s+/g, " ").trim();
@@ -158,7 +151,7 @@
       if (prompt) h += '<p class="hint">' + esc(x.folderRenewP) + '</p><button class="btn pri big" id="renew">' + esc(x.folderRenew) + "</button>";
       h += '<button class="btn ' + (ready || prompt ? "sec" : "pri") + ' big" id="pick">' + esc(OE.fmt(ready || prompt ? x.folderChange : x.folderPick, { s: F.shareName() })) + "</button>";
       if (ready) h += '<div class="btns"><button class="btn pri" id="wizNext">' + esc(x.wizNext) + "</button></div>";
-      h += batLink() + '<div id="err"></div><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(x.back) + "</button></div>";
+      h += '<div id="err"></div><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(x.back) + "</button></div>";
       $("card").innerHTML = wizFrame(4, 4, h);
       function fail(e) { OE.pickerFail(e); }
       function afterShare() { if (F.line() === "ESA") finishWizard(); else goStep("docs"); }
@@ -180,7 +173,7 @@
         srcBtn("eeps", "EEPS", srcHint("eeps")) +
         srcBtn("downloads", x.srcDown, srcHint("downloads")) +
         (F.issue && F.issue.code !== "share" ? '<div class="err" id="pickWarn">' + esc(issueText(F.issue)) + "</div>" : "") +
-        batLink() + '<div id="err"></div><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(x.back) + '</button><button class="btn pri" id="wizDone">' + esc(x.wizDone) + "</button></div>";
+        '<div id="err"></div><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(x.back) + '</button><button class="btn pri" id="wizDone">' + esc(x.wizDone) + "</button></div>";
       $("card").innerHTML = wizFrame(4, 4, h);
       [].forEach.call($("card").querySelectorAll("[data-allow]"), function (b) {
         b.onclick = function () { F.allowSource(b.getAttribute("data-allow")).then(function () { SC.setup(); }, OE.pickerFail); };
@@ -226,7 +219,7 @@
   /* ---------- settings ---------- */
   SC.settings = function () {
     var x = OE.t(), S = OE.S;
-    $("card").innerHTML = '<div class="narrow"><h2 class="q">' + x.setH + "</h2>" + setupBanner() + '<ul class="list">' +
+    $("card").innerHTML = '<div class="narrow"><h2 class="q">' + x.setH + "</h2>" + '<ul class="list">' +
       "<li><span><b>" + x.setName + "</b>" + esc(S.tech.first + " " + S.tech.last) + '</span><button class="edit" id="eName">' + x.edit + "</button></li>" +
       "<li><span><b>" + x.setFolder + "</b>" + esc(OE.fs.label() || x.none) + '</span><button class="edit" id="eDir">' + x.edit + "</button></li>" +
       "<li><span><b>" + x.setLang + "</b>" + (S.lang === "fr" ? "Français" : "Nederlands") + '</span><button class="edit" id="eLang">' + x.edit + "</button></li>" +
