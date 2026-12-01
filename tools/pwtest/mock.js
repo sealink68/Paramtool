@@ -53,6 +53,22 @@
       return Promise.resolve(srcDirs[key]);
     }
     if (id === "techtip" && sessionStorage.getItem("badShare") === "1") { sessionStorage.removeItem("badShare"); window.__log.push("picker"); window.__log.push("picker:" + id); return Promise.resolve(new Dir("NotAShare")); }
+    var pickAs = sessionStorage.getItem("pickAs");
+    if (id === "techtip" && pickAs) {
+      sessionStorage.removeItem("pickAs");
+      window.__log.push("picker"); window.__log.push("picker:" + id); window.__log.push("pickAs:" + pickAs);
+      if (pickAs === "random") { var stray = new Dir("Willekeurig"); window.__lastPick = stray; return Promise.resolve(stray); }
+      var steps = ["General", "Upload", "projecten", "param"], idx = -1, i;
+      for (i = 0; i < steps.length; i++) if (steps[i].toLowerCase() === pickAs.toLowerCase()) idx = i;
+      if (idx >= 0) {
+        var d = root;
+        for (i = 0; i < idx; i++) { if (!d.c[steps[i]]) d.c[steps[i]] = new Dir(steps[i]); d = d.c[steps[i]]; }
+        var leaf = null; Object.keys(d.c).forEach(function (k) { if (k.toLowerCase() === pickAs.toLowerCase()) leaf = d.c[k]; });
+        if (!leaf) { leaf = new Dir(pickAs); d.c[pickAs] = leaf; }
+        window.__lastPick = leaf;
+        return Promise.resolve(leaf);
+      }
+    }
     window.__log.push("picker");
     window.__log.push("picker:" + id);
     return Promise.resolve(root);

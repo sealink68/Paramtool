@@ -61,7 +61,7 @@ with sync_playwright() as p:
     wiz(pg, first="Jan", last="Peeters", until="share")
     pg.wait_for_selector("#pick"); ok("first use: wizard share step", "TechTip - Documenten" in pg.inner_text("#pick") and pg.get_attribute("#wiz","data-step")=="share")
     ok("share step has no setup banner", pg.query_selector("#setupBat") is None and "Paramtool_setup.bat" not in pg.inner_text("#wiz"))
-    ok("share hint shows the TechTip path", "dormakaba Group\\TechTip - Documenten" in pg.inner_text("#shareHint") and "TechTip - Documents" in pg.inner_text("#shareHint") and "projecten\\param" in pg.inner_text("#shareHint"))
+    ok("share hint says to pick the library, not param", "TechTip - Documenten" in pg.inner_text("#shareHint") and "General\\Upload\\projecten\\param" in pg.inner_text("#shareHint") and "niet de map param" in pg.inner_text("#shareHint"))
     pg.click("#pick"); pg.wait_for_selector("#wiz[data-step=docs]")
     ok("TechTip picker remembers an id and starts in documents", "picker:techtip" in pg.evaluate("__log") and "start:documents" in pg.evaluate("__log"))
     ok("documents hint says Openbare documenten", "Openbare documenten" in pg.inner_text("#wiz") and "C:\\Users\\Public\\Documents" in pg.inner_text("#wiz"))
@@ -329,6 +329,56 @@ with sync_playwright() as p:
     pg.click("#pick"); pg.wait_for_selector("#wiz[data-step=docs]")
     ok("picking the real TechTip library continues", pg.query_selector("#pickWarn") is None)
     ctx.close()
+    # Each accepted folder level resolves to the same param directory. A random name creates nothing.
+    ctx,pg=page({})
+    wiz(pg, until="share")
+    pg.evaluate("sessionStorage.setItem('pickAs','random')")
+    pg.click("#pick"); pg.wait_for_selector("#pickWarn")
+    ok("random folder creates nothing and is not stored", "Willekeurig" in pg.inner_text("#pickWarn") and pg.get_attribute("#wiz","data-step")=="share" and pg.evaluate("Object.keys(__root.c).length")==0 and pg.evaluate("Object.keys(__lastPick.c).length")==0 and pg.evaluate("__log.filter(x=>String(x).indexOf('mkdir ')===0).length")==0 and pg.evaluate("sessionStorage.getItem('dirPicked')") is None)
+    pg.click("#pick"); pg.wait_for_selector("#wiz[data-step=docs]")
+    made=pg.evaluate("""() => {
+      var g=__root.c.General, u=g&&g.c.Upload, pr=u&&u.c.projecten, p=pr&&pr.c.param;
+      return { ok: !!(p && OE.fs.root===p && !p.c.General && !p.c.param), mk: __log.filter(x=>String(x).indexOf('mkdir ')===0).join("|") };
+    }""")
+    ok("library pick creates General Upload projecten param once", made["ok"] and made["mk"]=="mkdir General|mkdir Upload|mkdir projecten|mkdir param")
+    def pick_level(name):
+        pg.click("#wizBack"); pg.wait_for_selector("#wiz[data-step=share]")
+        pg.evaluate("sessionStorage.setItem('pickAs', %s)" % json.dumps(name))
+        before=pg.evaluate("__log.filter(x=>String(x).indexOf('mkdir ')===0).length")
+        pg.click("#pick"); pg.wait_for_selector("#wiz[data-step=docs]")
+        info=pg.evaluate("""() => {
+          var p=__root.c.General.c.Upload.c.projecten.c.param;
+          return { same: OE.fs.root===p, nested: !!(p.c.General||p.c.Upload||p.c.projecten||p.c.param), mk: __log.filter(x=>String(x).indexOf('mkdir ')===0).length };
+        }""")
+        return before, info
+    for level in ("General", "Upload", "projecten", "param"):
+        before, info = pick_level(level)
+        ok("pick %s reuses param and creates nothing"%level, info["same"] and not info["nested"] and info["mk"]==before)
+    kept=pg.evaluate("""async () => {
+      var p=__root.c.General.c.Upload.c.projecten.c.param;
+      var before=__log.filter(x=>String(x).indexOf('mkdir ')===0).length;
+      await OE.idbSet('dirs', { TechTip: p });
+      var st=await OE.fs.bindLine();
+      return { st: st, same: OE.fs.root===p, quiet: __log.filter(x=>String(x).indexOf('mkdir ')===0).length===before };
+    }""")
+    ok("reload accepts a stored param handle", kept["st"]=="granted" and kept["same"] and kept["quiet"])
+    doubled=pg.evaluate("""() => {
+      OE.S.winBase='C:\\\\Users\\\\testuser\\\\dormakaba Group\\\\TechTip - Documenten\\\\General\\\\Upload\\\\projecten\\\\param';
+      var once=OE.fs.winFolder();
+      OE.S.winBase='C:\\\\Users\\\\testuser\\\\dormakaba Group\\\\TechTip - Documenten';
+      return { once: once, full: OE.fs.winFolder() };
+    }""")
+    ok("winFolder does not append the param path twice", doubled["once"]==doubled["full"]=="C:\\Users\\testuser\\dormakaba Group\\TechTip - Documenten\\General\\Upload\\projecten\\param")
+    ctx.close()
+    ctx,pg=page({})
+    wiz(pg, until="share")
+    pg.evaluate("sessionStorage.setItem('pickAs','PARAM')")
+    pg.click("#pick"); pg.wait_for_selector("#wiz[data-step=docs]")
+    ok("PARAM is used as the param folder and nothing is created inside it", pg.evaluate("""() => {
+      var leaf=__root.c.General.c.Upload.c.projecten.c.PARAM;
+      return !!(leaf && OE.fs.root===leaf && leaf.name==='PARAM' && Object.keys(leaf.c).length===0 && __log.filter(x=>String(x).indexOf('mkdir ')===0).length===0);
+    }"""))
+    ctx.close()
     # manual file picker: start folder and Chrome id follow the selected device group
     ctx,pg=page({"sources":{"eeps":[["dev.eep",1]],"pavis96":[["old.xml",50]],"downloads":[["osi.dat",3]]}}, picked=True)
     wiz(pg); pg.wait_for_selector("#latest")
@@ -402,7 +452,7 @@ with sync_playwright() as p:
     ok("Proline picker accept is xml", pg.get_attribute("#file","accept")==".xml")
     ok("desktop hides the ServiceMax screenshot button", pg.query_selector("#smxBtn") is None)
     ok("desktop hides photo and open dossiers", pg.query_selector("#plateBtn") is None and pg.query_selector("#openBox") is None and pg.query_selector("#openSave") is None and "Open dossiers" not in pg.inner_text("#card"))
-    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.01-1")
+    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.01-2")
     ctx.close()
     ctx,pg=page({}, picked=True)
     wiz(pg); pg.wait_for_selector("#dos")

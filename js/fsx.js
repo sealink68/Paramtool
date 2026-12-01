@@ -10,24 +10,47 @@
   }
   F.line = function () { return OE.S && OE.S.line === "ESA" ? "ESA" : "ESC"; };
   F.shareNames = function () { return (C.SHARE_NAMES && C.SHARE_NAMES.length) ? C.SHARE_NAMES : ["TechTip - Documenten", "TechTip - Documents"]; };
-  F.isShareName = function (name) { return F.shareNames().indexOf(name) >= 0; };
+  F.isShareName = function (name) {
+    var n = String(name || "").toLowerCase();
+    return F.shareNames().some(function (s) { return String(s).toLowerCase() === n; });
+  };
   F.shareName = function () { return (F.picked && F.isShareName(F.picked.name) && F.picked.name) || F.shareNames()[0]; };
   F.paramDirName = function () { return C.PARAM_DIR || "param"; };
-  /* Library root -> General\Upload\projecten\param. ESA and ESC share this folder. F.root is param. */
-  function ensureShare(h) {
-    var steps = (C.UPLOAD || ["General", "Upload"]).concat([C.SUBDIR, F.paramDirName()]);
-    return steps.reduce(function (p, name) {
-      return p.then(function (dir) { return dir.getDirectoryHandle(name, { create: true }); });
+  /* General, Upload, projecten, param. The library root is before General. */
+  function pathSteps() { return (C.UPLOAD || ["General", "Upload"]).concat([C.SUBDIR, F.paramDirName()]); }
+  function sameFolder(a, b) { return String(a || "").toLowerCase() === String(b || "").toLowerCase(); }
+  /* Library, or any folder already on the way down to param. */
+  F.isAcceptedFolder = function (name) {
+    if (F.isShareName(name)) return true;
+    return pathSteps().some(function (s) { return sameFolder(s, name); });
+  };
+  /* Folders still to open under this handle. param => none. Unknown => null. */
+  function stepsAfter(name) {
+    var steps = pathSteps();
+    if (F.isShareName(name)) return steps.slice();
+    for (var i = 0; i < steps.length; i++) if (sameFolder(steps[i], name)) return steps.slice(i + 1);
+    return null;
+  }
+  /* Use a child that is already there; create it only when it is missing. */
+  function childDir(dir, name) {
+    return dir.getDirectoryHandle(name).catch(function () { return dir.getDirectoryHandle(name, { create: true }); });
+  }
+  /* Library root -> General\Upload\projecten\param. A deeper pick walks only the rest. F.root is param. */
+  function resolveParam(h) {
+    var rest = stepsAfter(h && h.name);
+    if (!rest) return Promise.reject(Object.assign(new Error("share"), { code: "share" }));
+    return rest.reduce(function (p, name) {
+      return p.then(function (dir) { return childDir(dir, name); });
     }, Promise.resolve(h));
   }
   function useHandle(h) {
     F.picked = h;
-    return ensureShare(h).then(function (param) { F.root = param; F.state = "granted"; return param; });
+    return resolveParam(h).then(function (param) { F.root = param; F.state = "granted"; return param; });
   }
   F.ensureAllShares = function () {
     var h = F._dirs && F._dirs.TechTip;
     if (!h) return Promise.resolve();
-    return perm(h, false).then(function (p) { return p === "granted" ? ensureShare(h) : null; }).catch(function () {});
+    return perm(h, false).then(function (p) { return p === "granted" ? resolveParam(h) : null; }).catch(function () {});
   };
   function saveDirs(map) {
     F._dirs = map || {};
@@ -40,8 +63,9 @@
     if (!F.supported()) { F.state = "unsupported"; return Promise.resolve(F.state); }
     return OE.idbGet("dirs").then(function (map) {
       map = map || {};
-      if (map.TechTip && F.isShareName(map.TechTip.name)) return map;
-      return OE.idbGet("dir").then(function (h) { if (h && F.isShareName(h.name)) map.TechTip = h; return map; });
+      if (map.TechTip && !F.isAcceptedFolder(map.TechTip.name)) map.TechTip = null;
+      if (map.TechTip) return map;
+      return OE.idbGet("dir").then(function (h) { if (h && F.isAcceptedFolder(h.name)) map.TechTip = h; return map; });
     }).then(function (map) {
       F._dirs = map || {};
       var h = F._dirs.TechTip;
@@ -71,10 +95,13 @@
     return openPicker({ id: "techtip", mode: "readwrite", startIn: F.shareStart() }).then(function (h) {
       return perm(h, true).then(function (p) {
         if (p !== "granted") throw new Error("denied");
+        if (!F.isAcceptedFolder(h.name)) {
+          F.issue = { code: "share", got: h.name };
+          return { handle: h, issue: F.issue };
+        }
         var map = F._dirs || {}; map.TechTip = h;
-        var issue = F.isShareName(h.name) ? null : { code: "share", got: h.name };
-        F.issue = issue;
-        return saveDirs(map).then(function () { return useHandle(h); }).then(function () { return { handle: h, issue: issue }; });
+        F.issue = null;
+        return saveDirs(map).then(function () { return useHandle(h); }).then(function () { return { handle: h, issue: null }; });
       });
     });
   };
@@ -135,7 +162,10 @@
     return "%USERPROFILE%\\dormakaba Group\\" + lib;
   };
   F.winFolder = function () {
-    return F.winBase() + "\\General\\Upload\\" + C.SUBDIR + "\\" + F.paramDirName();
+    var base = String(F.winBase() || "").replace(/\//g, "\\").replace(/\\+$/g, "");
+    var tail = "General\\Upload\\" + C.SUBDIR + "\\" + F.paramDirName();
+    if (base.toLowerCase() === tail.toLowerCase() || base.toLowerCase().slice(-(tail.length + 1)) === "\\" + tail.toLowerCase()) return base;
+    return base + "\\" + tail;
   };
   F.winFile = function (name) { return F.winFolder() + "\\" + String(name || "").replace(/^[\\/]+/, ""); };
   /* Last source directory a parameter file was taken from, per ESA/ESC line. */
