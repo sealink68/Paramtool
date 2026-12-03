@@ -229,7 +229,7 @@ function merge(texts){
   acc=acc.concat(lines.slice(best))}
  return acc.join("\n")}
 
-var VERSION="v2026.12.01-3";
+var VERSION="v2026.12.03-1";
 // Filename / URL-name only. The form, report and clipboard keep the original text.
 function fileName(value){
  var s=String(value==null?"":value);

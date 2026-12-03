@@ -42,8 +42,6 @@
   function srcHint(key) {
     var x = OE.t();
     if (key === "docs") return x.hintDocs;
-    if (key === "eeps") return x.hintEeps;
-    if (key === "downloads") return x.srcDownHint;
     return "";
   }
   function issueText(issue) {
@@ -51,8 +49,6 @@
     if (!issue) return "";
     if (issue.code === "share") return OE.fmt(x.shareBad, issue);
     if (issue.code === "docs") return x.docsBad;
-    if (issue.code === "eeps") return OE.fmt(x.eepsBad, issue);
-    if (issue.code === "osi") return OE.fmt(x.osiBad, issue);
     return "";
   }
   function resumeStep() {
@@ -169,9 +165,6 @@
       };
       var h = '<h2 class="q">' + esc(x.wizDocs) + '</h2><p class="hint">' + esc(x.wizDocsP) + "</p>" +
         srcBtn("docs", "Public Documents", srcHint("docs")) +
-        '<p class="hint">' + esc(x.srcH) + "</p>" +
-        srcBtn("eeps", "EEPS", srcHint("eeps")) +
-        srcBtn("downloads", x.srcDown, srcHint("downloads")) +
         (F.issue && F.issue.code !== "share" ? '<div class="err" id="pickWarn">' + esc(issueText(F.issue)) + "</div>" : "") +
         '<div id="err"></div><div class="btns"><button class="btn sec" id="wizBack">‹ ' + esc(x.back) + '</button><button class="btn pri" id="wizDone">' + esc(x.wizDone) + "</button></div>";
       $("card").innerHTML = wizFrame(4, 4, h);
@@ -553,7 +546,7 @@
   function drawSources(x) {
     var box = $("srcBox"), F = OE.fs; if (!box) return;
     var rows = (F.sources || []).map(function (s) {
-      var label = s.key === "downloads" ? x.srcDown : (s.label || s.key);
+      var label = s.label || s.key;
       var hint = srcHint(s.key) || s.hint || "";
       var btn = s.handle
         ? '<button type="button" class="srca ok" data-allow="' + esc(s.key) + '">✓ ' + esc(s.handle.name || x.srcOk) + "</button>"
@@ -604,7 +597,9 @@
   function latestParam(x, use) {
     var F = OE.fs, box = $("latestBox");
     if (!F.picked) { OE.go("folder"); return; }
-    var granted = (F.sources || []).some(function (s) { return s.handle; });
+    var g = F.deviceGroup ? F.deviceGroup(mem.form) : null;
+    var scansShare = g && g.scan && g.scan.indexOf("share") >= 0 && (F.shareDir || (F.picked && F.isShareName && F.isShareName(F.picked.name)));
+    var granted = scansShare || (F.programs || []).length || (F.sources || []).some(function (s) { return s.handle; });
     if (!granted) { box.innerHTML = '<p class="hint" id="latestNone">' + esc(x.latestNoSrc) + "</p>"; return; }
     // permission prompt: requestPermission needs this click (user gesture), so ask first
     var ready = F.root && F.state === "granted" ? F.ensure().then(function (ok) { return ok || F.renew().then(function () { return true; }); }) : F.renew().then(function () { return true; });

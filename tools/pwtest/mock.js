@@ -24,6 +24,7 @@
     var p=u.c.projecten=new Dir("projecten"); var e=p.c.param=new Dir("param");
     cfg.params.forEach(function(f){ e.c[f[0]]=new Fil(f[0], "x".repeat(f[2]||10), Date.now()-f[1]*60000); });
   }
+  if (cfg.escShare) cfg.escShare.forEach(function(f){ addFile(root, "ESC_Share/"+f[0], f[1], f[2]); });
   var srcDirs = {};
   var docs = new Dir("Documents");
   function dirName(key) { return key === "downloads" ? "OSI-param" : key === "eeps" ? "EEPS Files" : key === "docs" ? "Documents" : key; }

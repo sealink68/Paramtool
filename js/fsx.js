@@ -43,9 +43,23 @@
       return p.then(function (dir) { return childDir(dir, name); });
     }, Promise.resolve(h));
   }
+  function libraryHandle() {
+    if (F.picked && F.isShareName(F.picked.name)) return F.picked;
+    var stored = F._dirs && F._dirs.TechTip;
+    if (stored && F.isShareName(stored.name)) return stored;
+    return null;
+  }
+  /* ESC_Share sits next to General in the TechTip library. Do not create it. */
+  function rememberShare(lib) {
+    if (!lib || !F.isShareName(lib.name) || !lib.getDirectoryHandle) { F.shareDir = null; return Promise.resolve(null); }
+    return lib.getDirectoryHandle("ESC_Share").then(function (d) { F.shareDir = d; return d; }, function () { F.shareDir = null; return null; });
+  }
   function useHandle(h) {
     F.picked = h;
-    return resolveParam(h).then(function (param) { F.root = param; F.state = "granted"; return param; });
+    return resolveParam(h).then(function (param) {
+      F.root = param; F.state = "granted";
+      return rememberShare(h).then(function () { return param; });
+    });
   }
   F.ensureAllShares = function () {
     var h = F._dirs && F._dirs.TechTip;
@@ -192,7 +206,9 @@
     return null;
   }
   function placeOf(step, group) {
-    if (step === "downloads" || step === "eeps" || step === "docs") return sourceHandle(step);
+    if (step === "downloads") return "downloads"; // browser Downloads start; Chrome refuses the Downloads folder itself
+    if (step === "share") return F.shareDir || null;
+    if (step === "docs") return sourceHandle(step);
     if (step === "program") return programHandle(group.programs);
     if (step === "last") return F.lastByLine[F.line()] || null;
     if (step === "param") return F.root || null;
@@ -256,14 +272,20 @@
   }
   F.loadSources = function () {
     return OE.idbGet("sources").then(function (saved) {
-      var by = {}, out = srcDefs();
-      (saved || []).forEach(function (s) { if (s && s.key) by[s.key] = s; });
+      var by = {}, out = srcDefs(), dirty = false, retired = { eeps: 1, downloads: 1 };
+      (saved || []).forEach(function (s) {
+        if (!s || !s.key) return;
+        if (retired[s.key]) { dirty = true; return; }
+        by[s.key] = s;
+      });
       out.forEach(function (s) { if (by[s.key] && by[s.key].handle) s.handle = by[s.key].handle; delete by[s.key]; });
       Object.keys(by).forEach(function (k) {
         var s = by[k];
         if (s && s.handle) out.push({ key: s.key, label: s.label || s.handle.name, hint: s.hint || "", startIn: "", custom: true, handle: s.handle });
       });
-      F.sources = out; return out;
+      F.sources = out;
+      if (!dirty) return out;
+      return persistSources().then(function () { return out; });
     }).catch(function () { F.sources = srcDefs(); return F.sources; });
   };
   function persistSources() {
@@ -272,11 +294,7 @@
     });
     return OE.idbSet("sources", rows).catch(function () {});
   }
-  function sourceIssue(key, h) {
-    if (key === "eeps" && h.name !== "EEPS Files") return { code: "eeps", got: h.name };
-    if (key === "downloads" && h.name !== "OSI-param") return { code: "osi", got: h.name };
-    return null;
-  }
+  function sourceIssue() { return null; }
   F.allowSource = function (key) { // user gesture. id is stable so Chrome remembers each picker.
     var s = null; F.sources.forEach(function (x) { if (x.key === key) s = x; });
     if (!s) return Promise.reject(new Error("source"));
@@ -325,29 +343,36 @@
   function rootsFor(group) {
     var roots = [], seen = [];
     function add(handle, label) {
-      if (!handle || seen.indexOf(handle) >= 0) return;
+      if (!handle || typeof handle === "string" || seen.indexOf(handle) >= 0) return;
       seen.push(handle);
       roots.push({ handle: handle, label: label });
     }
+    function addPrograms(names) {
+      (F.programs || []).forEach(function (p) {
+        if (names && names.length && names.indexOf(String(p.name).toLowerCase()) < 0) return;
+        add(p.handle, p.name + "\\" + p.folder);
+      });
+    }
     var scan = group && group.scan;
     if (!scan || !scan.length) {
-      (F.programs || []).forEach(function (p) { add(p.handle, p.name + "\\" + p.folder); });
+      addPrograms(null);
       (F.sources || []).forEach(function (s) { if (s.handle && s.key !== "docs") add(s.handle, sourceLabel(s.key, s.handle)); });
-      return roots;
+      return Promise.resolve(roots);
     }
-    scan.forEach(function (step) {
-      if (step === "program") {
-        var names = ((group && group.programs) || []).map(function (n) { return String(n).toLowerCase(); });
-        (F.programs || []).forEach(function (p) {
-          if (names.length && names.indexOf(String(p.name).toLowerCase()) < 0) return;
-          add(p.handle, p.name + "\\" + p.folder);
-        });
-        return;
+    return (async function () {
+      for (var i = 0; i < scan.length; i++) {
+        var step = scan[i];
+        if (step === "program") { addPrograms(((group && group.programs) || []).map(function (n) { return String(n).toLowerCase(); })); continue; }
+        if (step === "share") {
+          var dir = F.shareDir || await rememberShare(libraryHandle());
+          if (dir) add(dir, "ESC_Share");
+          continue;
+        }
+        var h = sourceHandle(step);
+        if (h) add(h, sourceLabel(step, h));
       }
-      var h = sourceHandle(step);
-      if (h) add(h, sourceLabel(step, h));
-    });
-    return roots;
+      return roots;
+    })();
   }
   /* Direct children of Public Documents that contain projects/Projects. */
   F.programs = [];
@@ -372,21 +397,42 @@
       })();
     }).catch(function () { return []; });
   };
-  /* Newest parameter file for this device: only its extensions, and only the group's scan folders. .mhx never matches. */
+  /* Newest parameter file for this device: only its extensions, and only the group's scan folders. .mhx never matches.
+     ESC_Share is scanned for .kmc/.eep only and skips bulky junk folders. The result is reused for 30 s. */
+  var SKIP_DIR = { "node_modules": 1, ".git": 1, "$recycle.bin": 1, "system volume information": 1, "__macosx": 1 };
   F.newestSource = function (form) {
     return (async function () {
-      var best = null, roots = rootsFor(F.deviceGroup(form));
-      async function walk(dir, label) {
+      var best = null, group = F.deviceGroup(form), roots = await rootsFor(group), exts = F.extList(form);
+      var now = Date.now();
+      async function walk(dir, label, limited) {
         for await (var e of dir.values()) {
-          if (e.kind === "directory") { try { await walk(e, label); } catch (err) {} continue; }
-          if (e.kind !== "file" || !F.allowedExt(e.name, form)) continue;
+          if (e.kind === "directory") {
+            if (SKIP_DIR[String(e.name || "").toLowerCase()]) continue;
+            try { await walk(e, label, limited); } catch (err) {}
+            continue;
+          }
+          if (e.kind !== "file") continue;
+          var ext = F.extKey(e.name);
+          if (limited && exts.indexOf(ext) < 0) continue;
+          if (!F.allowedExt(e.name, form)) continue;
           var f = await e.getFile();
           var item = { name: e.name, file: f, time: f.lastModified, size: f.size, dir: dir, srcLabel: label };
           if (!best || item.time > best.time || (item.time === best.time && item.name < best.name)) best = item;
         }
       }
       for (var i = 0; i < roots.length; i++) {
-        try { if ((await perm(roots[i].handle, false)) !== "granted") continue; await walk(roots[i].handle, roots[i].label); } catch (e) {}
+        var root = roots[i];
+        try {
+          if ((await perm(root.handle, false)) !== "granted") continue;
+          var share = root.label === "ESC_Share";
+          if (share && F._shareCache && F._shareCache.dir === root.handle && now - F._shareCache.at < 30000) {
+            var cached = F._shareCache.best;
+            if (cached && (!best || cached.time > best.time || (cached.time === best.time && cached.name < best.name))) best = cached;
+            continue;
+          }
+          await walk(root.handle, root.label, share);
+          if (share) F._shareCache = { dir: root.handle, at: now, best: (best && best.srcLabel === "ESC_Share") ? best : null };
+        } catch (e) {}
       }
       return best ? [best] : [];
     })();
