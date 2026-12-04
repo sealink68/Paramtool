@@ -551,7 +551,7 @@ with sync_playwright() as p:
     ok("Proline picker accept is xml", pg.get_attribute("#file","accept")==".xml")
     ok("desktop hides the ServiceMax screenshot button", pg.query_selector("#smxBtn") is None)
     ok("desktop hides photo and open dossiers", pg.query_selector("#plateBtn") is None and pg.query_selector("#openBox") is None and pg.query_selector("#openSave") is None and "Open dossiers" not in pg.inner_text("#card"))
-    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.04-2")
+    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.04-3")
     ctx.close()
     ctx,pg=page({}, picked=True)
     wiz(pg); pg.wait_for_selector("#dos")
@@ -674,7 +674,7 @@ with sync_playwright() as p:
     pg.goto("http://127.0.0.1:8765/light/index.html?setup="+SETUP_FR)
     pg.wait_for_selector("#light")
     light=json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
-    ok("param_light stores the setup, cleans the URL and uses lang", light["techtipPath"].endswith("TechTip - Documenten") and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.inner_text("#ver")=="v2026.12.04-2")
+    ok("param_light stores the setup, cleans the URL and uses lang", light["techtipPath"].endswith("TechTip - Documenten") and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.inner_text("#ver")=="v2026.12.04-3")
     ctx.close()
     IOS="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
     ctx=b.new_context(service_workers="block", user_agent=IOS, viewport={"width":390,"height":844}); pg=ctx.new_page()
@@ -726,7 +726,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem('dk.gate.unlocked', OE.CFG.accessHash)")
     pg.reload(); pg.wait_for_selector("#light")
     light=json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
-    ok("Paramtool's hash unlocks light and then stores the setup", light["lang"]=="fr" and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.get_attribute("#lock","title")=="Verrouiller" and pg.inner_text("#ver")=="v2026.12.04-2")
+    ok("Paramtool's hash unlocks light and then stores the setup", light["lang"]=="fr" and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.get_attribute("#lock","title")=="Verrouiller" and pg.inner_text("#ver")=="v2026.12.04-3")
     pg.click("#lock"); pg.wait_for_selector("#gateTitle:has-text(\"Code d'accès\")")
     ok("light lock clears the shared key and hides the office", pg.evaluate("localStorage.getItem('dk.gate.unlocked')") is None and pg.is_hidden(".app"))
     fake=pg.evaluate("""async () => {
@@ -752,7 +752,7 @@ with sync_playwright() as p:
     pg.add_init_script(GATE_JS)
     pg.goto("http://127.0.0.1:8765/light/index.html")
     pg.wait_for_selector("#light")
-    ok("param_light has no field-tech tools", pg.title()=="param_light" and pg.inner_text("#ver")=="v2026.12.04-2" and pg.query_selector("#dos") is None and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#wiz") is None and pg.query_selector("#smxBtn") is None and pg.query_selector("#setupBat") is None)
+    ok("param_light has no field-tech tools", pg.title()=="param_light" and pg.inner_text("#ver")=="v2026.12.04-3" and pg.query_selector("#dos") is None and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#wiz") is None and pg.query_selector("#smxBtn") is None and pg.query_selector("#setupBat") is None)
     ok("param_light shows ESC and ESA with no role question", pg.query_selector("#line button[data-line=ESC]") and pg.query_selector("#line button[data-line=ESA]") and pg.query_selector("#roleEsc") is None)
     pg.click("#line button[data-line=ESC]")
     ok("ESC offers Ander", pg.query_selector("#fam option[value=__other__]") is not None and pg.query_selector("#fam option[value=Kentaur]") is not None)
@@ -797,20 +797,36 @@ with sync_playwright() as p:
           if(!h) return null;
           var logo=h.querySelector('.brand');
           if(!vis(logo)) return null;
-          var lr=logo.getBoundingClientRect();
+          function box(e){ var r=e.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom}; }
+          function overlaps(a,b){ return !(a.right<=b.left+0.5||b.right<=a.left+0.5||a.bottom<=b.top+0.5||b.bottom<=a.top+0.5); }
+          function sameRow(a,b){ return a.top<b.bottom-0.5 && b.top<a.bottom-0.5; }
+          var lr=box(logo);
+          var title=h.querySelector('#title'), help=h.querySelector('.help');
+          var titleBox=title && vis(title) ? box(title) : null;
+          var helpBox=help && vis(help) ? box(help) : null;
           var buttons=[].filter.call(h.querySelectorAll('button'), vis);
-          var hits=buttons.filter(function(b){
-            var r=b.getBoundingClientRect();
-            return !(lr.right<=r.left+0.5||r.right<=lr.left+0.5||lr.bottom<=r.top+0.5||r.bottom<=lr.top+0.5);
-          }).map(function(b){ return b.id || (b.textContent||'').trim(); });
-          var below=buttons.every(function(b){ return b.getBoundingClientRect().top+0.5>=lr.bottom; });
-          var title=h.querySelector('#title');
+          var others=buttons.filter(function(b){ return !b.classList.contains('help'); });
+          var rowBottom=lr.bottom;
+          if(titleBox) rowBottom=Math.max(rowBottom, titleBox.bottom);
+          if(helpBox) rowBottom=Math.max(rowBottom, helpBox.bottom);
+          var nodes=[{name:'logo', box:lr}];
+          if(titleBox) nodes.push({name:'title', box:titleBox});
+          buttons.forEach(function(b){ nodes.push({name:b.id||(b.textContent||'').trim(), box:box(b)}); });
+          var hits=[];
+          for(var i=0;i<nodes.length;i++) for(var j=i+1;j<nodes.length;j++) if(overlaps(nodes[i].box, nodes[j].box)) hits.push(nodes[i].name+'/'+nodes[j].name);
+          var row=true;
+          if(titleBox) row=row && sameRow(lr, titleBox) && titleBox.left+0.5>=lr.right;
+          if(helpBox){
+            var after=titleBox?titleBox.right:lr.right;
+            row=row && sameRow(lr, helpBox) && helpBox.left+0.5>=after && helpBox.left-after<=24;
+          }
+          var othersBelow=others.every(function(b){ return b.getBoundingClientRect().top+0.5>=rowBottom; });
           var bf=logo.querySelector('.bf'), bm=logo.querySelector('.bm');
           var meta=document.querySelector('meta[name=viewport]');
           return {
-            n:buttons.length, hits:hits, below:below,
-            titleOk:!title || !vis(title) || title.getBoundingClientRect().top+0.5>=lr.bottom,
-            logo:{left:lr.left,bottom:lr.bottom},
+            n:buttons.length, hits:hits, row:row, othersBelow:othersBelow,
+            hasTitle:!!titleBox, hasHelp:!!helpBox,
+            logoLeft:lr.left,
             headerLeft:h.getBoundingClientRect().left,
             headerBottom:h.getBoundingClientRect().bottom,
             full:!!(bf && getComputedStyle(bf).display!=='none'),
@@ -846,10 +862,12 @@ with sync_playwright() as p:
         d=header_info(pg)
         w,h=viewport["width"], viewport["height"]
         label="%s %s %dx%d %s"%(engine, kind, w, h, "phone" if phone else "desktop")
-        good=bool(d) and d["hits"]==[] and d["n"]>=1 and (d["below"] if phone else not d["below"])
+        good=bool(d) and d["hits"]==[] and d["n"]>=1 and (d["othersBelow"] if phone else not d["othersBelow"])
         if phone:
-            good=good and d["full"] and not d["mark"] and d["titleOk"] and d["logo"]["left"]<=d["headerLeft"]+12
-        detail="" if good or not d else " hits=%s n=%s below=%s full=%s mark=%s title=%s"%(d["hits"], d["n"], d["below"], d["full"], d["mark"], d["titleOk"])
+            good=good and d["row"] and d["full"] and not d["mark"] and d["logoLeft"]<=d["headerLeft"]+12
+            if kind=="app": good=good and d["hasTitle"] and d["hasHelp"]
+            if kind=="light": good=good and d["hasTitle"]
+        detail="" if good or not d else " hits=%s n=%s row=%s below=%s full=%s mark=%s title=%s help=%s"%(d["hits"], d["n"], d["row"], d["othersBelow"], d["full"], d["mark"], d["hasTitle"], d["hasHelp"])
         ok(label+" header"+detail, good)
         if shot: shoot(pg, shot)
         ctx.close()
@@ -866,8 +884,8 @@ with sync_playwright() as p:
         for w,h in phones:
             for kind in ("gate","app","lightgate","light"):
                 shot=None
-                if engine=="webkit" and (w,h)==(390,844):
-                    shot={"gate":"paramtool_iphone_gate.png","app":"paramtool_iphone_header.png","lightgate":"light_iphone_gate.png","light":"light_iphone_header.png"}[kind]
+                if engine=="webkit" and (w,h)==(390,844) and kind in ("app","light"):
+                    shot={"app":"paramtool_iphone_header_row.png","light":"light_iphone_header_row.png"}[kind]
                 check_header(browser, engine, kind, {"width":w,"height":h}, True, shot)
         check_header(browser, engine, "app", {"width":1280,"height":800}, False)
     if wb: wb.close()

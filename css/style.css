@@ -124,11 +124,23 @@ header.bt #title{font-size:22px}
 header.bt2 #title{font-size:19px}
 header.bt3 #title{font-size:17px}
 @media (max-width:359px){header,.hl{gap:6px}header .brand{height:30px;padding:0 5px;border-radius:9px}header .brand .bf{display:none}header .brand .bm{display:block;width:20px}header .seg button{padding:8px 11px}}
-/* Phones: logo alone on the first row, every header button on the next rows. The full word mark stays while that row is wide enough; under 360px the red symbol is used. */
+/* Phones: logo, name and help sit together on the first row. Every other header button wraps underneath.
+   Under 360px only the red symbol is used, so that row stays one line.
+   From 601px the help button is placed back with the other controls, as on desktop. */
+@media (min-width:601px){
+  header:has(.help){justify-content:flex-start}
+  header:has(.help) .hl{display:contents}
+  header:has(.help) .brand{order:1}
+  header:has(.help) #title{order:2;margin-right:auto}
+  header:has(.help) .hr{order:3}
+  header:has(.help) .help{order:4;margin-left:-2px}
+}
 @media (max-width:600px){
-  header{flex-wrap:wrap;align-items:flex-start;row-gap:10px}
-  header .hl{flex:1 0 100%;flex-direction:column;align-items:flex-start}
-  header .hr{flex:1 0 100%;flex-wrap:wrap;justify-content:flex-start;row-gap:8px;min-width:0}
+  header{flex-wrap:wrap;align-items:center;row-gap:10px}
+  header .hl{display:flex;flex:1 0 100%;flex-direction:row;flex-wrap:nowrap;align-items:center;min-width:0}
+  header .brand,header #title,header .help{order:0;margin-left:0;margin-right:0}
+  header .hl h1{white-space:nowrap}
+  header .hr{order:0;flex:1 0 100%;flex-wrap:wrap;justify-content:flex-start;row-gap:8px;min-width:0}
   header.bc .brand{padding:0 10px;height:34px}
   header.bc .brand .bf{display:block}
   header.bc .brand .bm{display:none}
