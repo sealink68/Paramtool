@@ -20,12 +20,14 @@
       example: "Photo d'exemple de la famille", noImg: "Pas d'image pour ce choix"
     }
   };
+  var GATE_KEY = "dk.gate.unlocked";
   var lang = "nl", line = "", langChosen = false;
   try {
     var savedLang = localStorage.getItem(KEY);
     if (savedLang === "fr" || savedLang === "nl") { lang = savedLang; langChosen = true; }
   } catch (e) {}
-  if (!langChosen && window.TechSetup && TechSetup.read) {
+  function applySetupLang() {
+    if (langChosen || !window.TechSetup || !TechSetup.read) return;
     var ts = TechSetup.read();
     if (ts && (ts.lang === "nl" || ts.lang === "fr")) lang = ts.lang;
   }
@@ -133,8 +135,72 @@
   [].forEach.call(document.querySelectorAll("#line button"), function (b) {
     b.onclick = function () { if (line === b.dataset.line) return; line = b.dataset.line; $("fam").value = ""; $("sub").value = ""; $("famO").value = ""; $("subO").value = ""; paint(); };
   });
-  [].forEach.call(document.querySelectorAll("#seg button"), function (b) {
-    b.onclick = function () { lang = b.dataset.l === "fr" ? "fr" : "nl"; try { localStorage.setItem(KEY, lang); } catch (e) {} paint(); };
+  function gateLang() { return lang === "fr" ? "fr" : "nl"; }
+  function unlocked() {
+    try { return localStorage.getItem(GATE_KEY) === OE.CFG.accessHash; } catch (e) { return false; }
+  }
+  function gateTxt(k) { var pack = OE.T[gateLang()] || OE.T.nl; return pack[k]; }
+  function armLock() {
+    var b = $("lock"); if (!b) return;
+    var tip = gateTxt("gateLock");
+    b.title = tip; b.setAttribute("aria-label", tip); b.hidden = false;
+  }
+  function showGate() {
+    document.body.classList.add("locked");
+    var g = $("gate"); if (g) g.hidden = false;
+    $("gateTitle").textContent = gateTxt("gateTitle");
+    $("gateP").textContent = gateTxt("gateText");
+    $("gateOpen").textContent = gateTxt("gateOpen");
+    var err = $("gateErr"); if (err) { err.hidden = true; err.textContent = ""; }
+    [].forEach.call(document.querySelectorAll("#gateSeg button"), function (b) { b.classList.toggle("on", b.dataset.l === lang); });
+    var lock = $("lock"); if (lock) lock.hidden = true;
+  }
+  function boot() {
+    if (window.TechSetup && TechSetup.consume) TechSetup.consume();
+    applySetupLang();
+    document.body.classList.remove("locked");
+    var g = $("gate"); if (g) g.hidden = true;
+    armLock();
+    paint();
+  }
+  function hex(buf) {
+    var bytes = new Uint8Array(buf), s = "", i;
+    for (i = 0; i < bytes.length; i++) s += ("0" + bytes[i].toString(16)).slice(-2);
+    return s;
+  }
+  function submitGate() {
+    var input = $("gateCode"), raw = "dk-apps-gate:" + String(input.value || "").trim();
+    crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)).then(function (buf) {
+      var dig = hex(buf);
+      if (dig === OE.CFG.accessHash) {
+        try { localStorage.setItem(GATE_KEY, dig); } catch (e) {}
+        input.value = "";
+        boot();
+      } else {
+        var err = $("gateErr");
+        err.hidden = false; err.textContent = gateTxt("gateBad");
+        try { input.focus(); } catch (e2) {}
+      }
+    }).catch(function () {
+      var err = $("gateErr");
+      err.hidden = false; err.textContent = gateTxt("gateBad");
+    });
+  }
+  function setLang(code) {
+    lang = code === "fr" ? "fr" : "nl"; langChosen = true;
+    try { localStorage.setItem(KEY, lang); } catch (e) {}
+    if (!unlocked()) showGate();
+    else { armLock(); paint(); }
+  }
+  [].forEach.call(document.querySelectorAll("#seg button, #gateSeg button"), function (b) {
+    b.onclick = function () { setLang(b.dataset.l); };
   });
-  paint();
+  $("lock").onclick = function () {
+    try { localStorage.removeItem(GATE_KEY); } catch (e) {}
+    var c = $("gateCode"); if (c) c.value = "";
+    showGate();
+  };
+  $("gateOpen").onclick = submitGate;
+  $("gateCode").onkeydown = function (e) { if (e.key === "Enter") submitGate(); };
+  if (unlocked()) boot(); else showGate();
 })();

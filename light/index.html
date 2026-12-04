@@ -9,7 +9,24 @@
 <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="stylesheet" href="../css/style.css">
 </head>
-<body>
+<body class="locked">
+<div id="gate">
+<header>
+  <div class="hl">
+    <span class="brand" role="img" aria-label="dormakaba"><img class="bf" src="../img/logo-full.svg" width="129" height="14" alt=""><img class="bm" src="../img/logo-mark.svg" width="24" height="15" alt=""></span>
+  </div>
+  <div class="hr">
+    <div class="seg" id="gateSeg" role="radiogroup" aria-label="NL / FR"><button type="button" data-l="nl">NL</button><button type="button" data-l="fr">FR</button></div>
+  </div>
+</header>
+<div class="card">
+  <h2 class="q" id="gateTitle"></h2>
+  <p class="hint" id="gateP"></p>
+  <input id="gateCode" type="password" autocomplete="current-password" spellcheck="false">
+  <p class="hint" id="gateErr" hidden></p>
+  <div class="btns"><button type="button" class="btn pri" id="gateOpen"></button></div>
+</div>
+</div>
 <div class="app">
 <header>
   <div class="hl" id="brand">
@@ -19,6 +36,7 @@
   <div class="hr">
     <div class="seg line" id="line" role="radiogroup" aria-label="ESA / ESC"><button type="button" role="radio" data-line="ESA" aria-checked="false">ESA</button><button type="button" role="radio" data-line="ESC" aria-checked="false">ESC</button></div>
     <div class="seg" id="seg" role="radiogroup" aria-label="NL / FR"><button type="button" data-l="nl">NL</button><button type="button" data-l="fr">FR</button></div>
+    <button type="button" class="lock" id="lock" hidden>🔒</button>
   </div>
 </header>
 <div class="card" id="light">
@@ -34,9 +52,10 @@
   <figure class="prod" id="prod"></figure>
 </div>
 </div>
-<p class="ver" id="ver">v2026.11.29-3</p>
+<p class="ver" id="ver">v2026.12.04-1</p>
 <script src="../js/config.js"></script>
 <script src="../js/models.js"></script>
+<script>window.TechSetupAuto = false;</script>
 <script src="../js/techsetup.js"></script>
 <script src="light.js"></script>
 </body>

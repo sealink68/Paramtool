@@ -58,5 +58,6 @@
   }
   function clear() { try { w.localStorage.removeItem(KEY); } catch (e) {} }
   w.TechSetup = { KEY: KEY, read: read, consume: consume, clear: clear };
-  consume();
+  /* Light sets this false so the setup URL is stored only after the access gate. */
+  if (w.TechSetupAuto !== false) consume();
 })(window);
