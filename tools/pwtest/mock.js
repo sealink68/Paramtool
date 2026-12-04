@@ -1,4 +1,5 @@
 (function(){
+  try { if (sessionStorage.getItem("gate") !== "ask") localStorage.setItem("dk.gate.unlocked", "c501cc5bc08c04549037c86cfb1a344305446ff5e5fcd1801f8ae7d14b216b59"); } catch (e) {}
   var cfg = JSON.parse(sessionStorage.getItem("mockcfg") || "{}");
   var perm = sessionStorage.getItem("perm") || "granted";
   window.__log = [];

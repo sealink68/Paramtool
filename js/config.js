@@ -9,6 +9,8 @@ OE.CFG = {
   UPLOAD: ["General", "Upload"], // folders between the library root and projecten\param
   PARAM_DIR: "param",           // one flat folder for ESC and ESA
   URL: "https://sealink68.github.io/Paramtool/",
+  /* Access gate. SHA-256 hex of "dk-apps-gate:" + the typed code. Not a secret store. */
+  accessHash: "c501cc5bc08c04549037c86cfb1a344305446ff5e5fcd1801f8ae7d14b216b59",
   TECHTIP_WEB: "https://dorma.sharepoint.com/sites/TechTip/Shared Documents/General/Upload/projecten/param",
   /* Naar TechTip mail. Change the address here if a shared mailbox replaces it. */
   TECHTIP_UPLOAD: { to: "joachim.lust@dormakaba.com", subject: "PARAM-UPLOAD" },
@@ -88,6 +90,8 @@ OE.productRules = function (form) {
 OE.T = {
   nl: {
     title: "Paramtool", langNl: "Nederlands", langFr: "Français",
+    gateTitle: "Toegangscode", gateText: "Vul de code in om Paramtool te openen.",
+    gateOpen: "Openen", gateBad: "Code niet juist.", gateLock: "Vergrendelen",
     other: "Ander…", otherPh: "Vrije tekst",
     techH: "Wie ben je?", techP: "Je naam komt in de PDF als technieker. Wordt enkel op deze laptop bewaard.",
     first: "Voornaam", last: "Achternaam", firstPh: "bv. Jan", lastPh: "bv. Peeters", needName: "Vul voor- en achternaam in.",
@@ -173,6 +177,8 @@ OE.T = {
   },
   fr: {
     title: "Paramtool", langNl: "Nederlands", langFr: "Français",
+    gateTitle: "Code d'accès", gateText: "Saisissez le code pour ouvrir Paramtool.",
+    gateOpen: "Ouvrir", gateBad: "Code incorrect.", gateLock: "Verrouiller",
     other: "Autre…", otherPh: "Texte libre",
     techH: "Qui êtes-vous ?", techP: "Votre nom figure dans le PDF comme technicien. Il est conservé uniquement sur cet ordinateur.",
     first: "Prénom", last: "Nom", firstPh: "p. ex. Jean", lastPh: "p. ex. Dupont", needName: "Indiquez le prénom et le nom.",

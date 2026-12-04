@@ -14,6 +14,8 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
 srv=http.server.ThreadingHTTPServer(("127.0.0.1",8765),functools.partial(Q,directory="/workspace/ESC_tool")); threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL="http://127.0.0.1:8765/index.html"
+GATE="c501cc5bc08c04549037c86cfb1a344305446ff5e5fcd1801f8ae7d14b216b59"
+GATE_JS="localStorage.setItem('dk.gate.unlocked','%s')" % GATE
 res=[]
 def ok(n,c): res.append((n,bool(c))); print(("PASS " if c else "FAIL ")+n)
 with sync_playwright() as p:
@@ -54,6 +56,34 @@ with sync_playwright() as p:
                 pg.wait_for_selector("#latest, #iosHint, #unsup")
             else:
                 return
+    # access gate: no real code, only the published hash and a test-only override
+    ctx=b.new_context(service_workers="block"); pg=ctx.new_page()
+    pg.add_init_script("window.__picks=0; var _pick=window.showDirectoryPicker; if(_pick) window.showDirectoryPicker=function(){ window.__picks++; return _pick.apply(this, arguments); };")
+    pg.goto(URL); pg.wait_for_selector("#gateTitle:has-text('Toegangscode')")
+    ok("gate blocks the app until a code is accepted", pg.evaluate("document.body.classList.contains('locked')") and pg.is_hidden(".app") and pg.inner_text("#gateOpen")=="Openen" and pg.evaluate("window.__picks")==0)
+    pg.fill("#gateCode", "nope"); pg.click("#gateOpen"); pg.wait_for_selector("#gateErr:not([hidden])")
+    ok("wrong code is rejected and stores nothing", pg.inner_text("#gateErr")=="Code niet juist." and pg.evaluate("localStorage.getItem('dk.gate.unlocked')") is None and pg.evaluate("document.body.classList.contains('locked')"))
+    pg.click("#gateSeg button[data-l=fr]"); pg.wait_for_selector("#gateOpen:has-text('Ouvrir')")
+    ok("gate follows the language switch", pg.inner_text("#gateTitle")=="Code d'accès" and pg.inner_text("#gateP").startswith("Saisissez"))
+    pg.fill("#gateCode", "nope"); pg.click("#gateOpen"); pg.wait_for_selector("#gateErr:has-text('Code incorrect')")
+    ok("wrong code message follows the language", pg.inner_text("#gateErr")=="Code incorrect.")
+    pg.click("#gateSeg button[data-l=nl]"); pg.wait_for_selector("#gateOpen:has-text('Openen')")
+    pg.evaluate("localStorage.setItem('dk.gate.unlocked','0000000000000000000000000000000000000000000000000000000000000000')")
+    pg.reload(); pg.wait_for_selector("#gate")
+    ok("a stored hash that is not the config hash still locks", pg.evaluate("document.body.classList.contains('locked')") and pg.is_hidden(".app"))
+    pg.evaluate("localStorage.setItem('dk.gate.unlocked', OE.CFG.accessHash)")
+    pg.reload(); pg.wait_for_selector("#wiz[data-step=first]")
+    ok("storing the config hash skips the gate", pg.is_hidden("#gate") and pg.get_attribute("#lock","title")=="Vergrendelen" and pg.evaluate("localStorage.getItem('dk.gate.unlocked')")==GATE)
+    pg.click("#lock"); pg.wait_for_selector("#gateTitle:has-text('Toegangscode')")
+    ok("lock button clears the key and shows the gate", pg.evaluate("localStorage.getItem('dk.gate.unlocked')") is None and pg.is_hidden(".app") and pg.is_hidden("#lock"))
+    fake=pg.evaluate("""async () => {
+      var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('dk-apps-gate:test-only'));
+      var hex = Array.from(new Uint8Array(buf)).map(function (b) { return ('0'+b.toString(16)).slice(-2); }).join('');
+      OE.CFG.accessHash = hex; return hex;
+    }""")
+    pg.fill("#gateCode", "test-only"); pg.click("#gateOpen"); pg.wait_for_selector("#wiz[data-step=first]")
+    ok("typing a code whose hash matches the config opens the app", pg.is_hidden("#gate") and pg.evaluate("localStorage.getItem('dk.gate.unlocked')")==fake and fake != GATE)
+    ctx.close()
     # 1 first use
     ctx,pg=page({})
     pg.wait_for_selector("#wiz[data-step=first]")
@@ -153,12 +183,12 @@ with sync_playwright() as p:
     ok("edge: stays dismissed in session, flow usable", pg.is_hidden("#brw"))
     pg.reload(); pg.wait_for_selector("#pick"); ok("edge: dismissed survives reload in same session", pg.is_hidden("#brw"))
     ctx.close()
-    ctx=b.new_context(service_workers="block", user_agent=EUA); pg=ctx.new_page(); pg.goto(URL); pg.wait_for_selector("#brw:not([hidden])")
+    ctx=b.new_context(service_workers="block", user_agent=EUA); pg=ctx.new_page(); pg.add_init_script(GATE_JS); pg.goto(URL); pg.wait_for_selector("#brw:not([hidden])")
     ok("edge: new session shows banner again", pg.is_visible("#brwGo"))
     ctx.close()
     # Firefox-like: no showDirectoryPicker
     ctx=b.new_context(service_workers="block", user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) Gecko/20100101 Firefox/131.0"); pg=ctx.new_page()
-    pg.add_init_script("delete window.showDirectoryPicker; Object.defineProperty(window,'showDirectoryPicker',{value:undefined})"); pg.goto(URL)
+    pg.add_init_script(GATE_JS); pg.add_init_script("delete window.showDirectoryPicker; Object.defineProperty(window,'showDirectoryPicker',{value:undefined})"); pg.goto(URL)
     wiz(pg, lang="fr", first="A", last="B"); pg.wait_for_selector("#unsup")
     ok("nofs: banner FR, no continue button", "Firefox" in pg.inner_text("#brw") and pg.query_selector("#brwGo") is None)
     ok("nofs: save flow blocked (unsupported screen, no form)", pg.query_selector("#save") is None and "Chrome" in pg.inner_text("#unsup"))
@@ -275,7 +305,7 @@ with sync_playwright() as p:
     ctx.close()
     # iPhone: no Chrome wall, file fallback, hint about Downloads and offline upload
     IOS="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
-    ctx=b.new_context(service_workers="block", user_agent=IOS, viewport={"width":390,"height":844}); pg=ctx.new_page(); pg.goto(URL)
+    ctx=b.new_context(service_workers="block", user_agent=IOS, viewport={"width":390,"height":844}); pg=ctx.new_page(); pg.add_init_script(GATE_JS); pg.goto(URL)
     pg.wait_for_selector("#wiz[data-step=first]")
     ok("ios hides the setup script", pg.query_selector("#setupBat") is None)
     wiz(pg); pg.wait_for_selector("#iosHint")
@@ -521,7 +551,7 @@ with sync_playwright() as p:
     ok("Proline picker accept is xml", pg.get_attribute("#file","accept")==".xml")
     ok("desktop hides the ServiceMax screenshot button", pg.query_selector("#smxBtn") is None)
     ok("desktop hides photo and open dossiers", pg.query_selector("#plateBtn") is None and pg.query_selector("#openBox") is None and pg.query_selector("#openSave") is None and "Open dossiers" not in pg.inner_text("#card"))
-    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.03-1")
+    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.04-1")
     ctx.close()
     ctx,pg=page({}, picked=True)
     wiz(pg); pg.wait_for_selector("#dos")

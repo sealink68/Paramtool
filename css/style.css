@@ -126,8 +126,12 @@ header.bt3 #title{font-size:17px}
 @media (max-width:359px){header,.hl{gap:6px}header .brand{height:30px;padding:0 5px;border-radius:9px}header .brand .bf{display:none}header .brand .bm{display:block;width:20px}header .seg button{padding:8px 11px}}
 /* ---- ESC_tool additions (desktop first, responsive) ---- */
 .app{max-width:1000px}
-.set{flex:none;height:40px;border-radius:20px;border:2px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:#fff;font-size:18px;padding:0 10px;cursor:pointer}
-.set[hidden]{display:none}
+.set,.lock{flex:none;height:40px;border-radius:20px;border:2px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:#fff;font-size:18px;padding:0 10px;cursor:pointer}
+body.locked .app,body.locked #updB,body.locked #toast,body.locked #modal,body.locked .ver{display:none !important}
+#gate{display:none;max-width:600px;margin:0 auto}
+body.locked #gate{display:block}
+#gateErr{color:#b91c1c;font-weight:700}
+.set[hidden],.lock[hidden]{display:none}
 select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:2px solid #e2e8f0;border-radius:14px;background:#f8fafc;color:var(--tx);outline:none}
 select:focus{border-color:var(--a);box-shadow:0 0 0 4px rgba(79,70,229,.15);background:#fff}
 input{font-size:16px;padding:12px 14px}
