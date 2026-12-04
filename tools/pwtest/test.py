@@ -551,7 +551,7 @@ with sync_playwright() as p:
     ok("Proline picker accept is xml", pg.get_attribute("#file","accept")==".xml")
     ok("desktop hides the ServiceMax screenshot button", pg.query_selector("#smxBtn") is None)
     ok("desktop hides photo and open dossiers", pg.query_selector("#plateBtn") is None and pg.query_selector("#openBox") is None and pg.query_selector("#openSave") is None and "Open dossiers" not in pg.inner_text("#card"))
-    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.04-1")
+    ok("footer shows the version", pg.inner_text("#ver")=="v2026.12.04-2")
     ctx.close()
     ctx,pg=page({}, picked=True)
     wiz(pg); pg.wait_for_selector("#dos")
@@ -674,7 +674,7 @@ with sync_playwright() as p:
     pg.goto("http://127.0.0.1:8765/light/index.html?setup="+SETUP_FR)
     pg.wait_for_selector("#light")
     light=json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
-    ok("param_light stores the setup, cleans the URL and uses lang", light["techtipPath"].endswith("TechTip - Documenten") and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.inner_text("#ver")=="v2026.12.04-1")
+    ok("param_light stores the setup, cleans the URL and uses lang", light["techtipPath"].endswith("TechTip - Documenten") and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.inner_text("#ver")=="v2026.12.04-2")
     ctx.close()
     IOS="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
     ctx=b.new_context(service_workers="block", user_agent=IOS, viewport={"width":390,"height":844}); pg=ctx.new_page()
@@ -726,7 +726,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem('dk.gate.unlocked', OE.CFG.accessHash)")
     pg.reload(); pg.wait_for_selector("#light")
     light=json.loads(pg.evaluate("localStorage.getItem('sealink68.techSetup')"))
-    ok("Paramtool's hash unlocks light and then stores the setup", light["lang"]=="fr" and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.get_attribute("#lock","title")=="Verrouiller" and pg.inner_text("#ver")=="v2026.12.04-1")
+    ok("Paramtool's hash unlocks light and then stores the setup", light["lang"]=="fr" and "setup" not in pg.evaluate("location.search") and "Bureau" in pg.inner_text("#office") and pg.get_attribute("#lock","title")=="Verrouiller" and pg.inner_text("#ver")=="v2026.12.04-2")
     pg.click("#lock"); pg.wait_for_selector("#gateTitle:has-text(\"Code d'accès\")")
     ok("light lock clears the shared key and hides the office", pg.evaluate("localStorage.getItem('dk.gate.unlocked')") is None and pg.is_hidden(".app"))
     fake=pg.evaluate("""async () => {
@@ -752,7 +752,7 @@ with sync_playwright() as p:
     pg.add_init_script(GATE_JS)
     pg.goto("http://127.0.0.1:8765/light/index.html")
     pg.wait_for_selector("#light")
-    ok("param_light has no field-tech tools", pg.title()=="param_light" and pg.inner_text("#ver")=="v2026.12.04-1" and pg.query_selector("#dos") is None and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#wiz") is None and pg.query_selector("#smxBtn") is None and pg.query_selector("#setupBat") is None)
+    ok("param_light has no field-tech tools", pg.title()=="param_light" and pg.inner_text("#ver")=="v2026.12.04-2" and pg.query_selector("#dos") is None and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#wiz") is None and pg.query_selector("#smxBtn") is None and pg.query_selector("#setupBat") is None)
     ok("param_light shows ESC and ESA with no role question", pg.query_selector("#line button[data-line=ESC]") and pg.query_selector("#line button[data-line=ESA]") and pg.query_selector("#roleEsc") is None)
     pg.click("#line button[data-line=ESC]")
     ok("ESC offers Ander", pg.query_selector("#fam option[value=__other__]") is not None and pg.query_selector("#fam option[value=Kentaur]") is not None)
@@ -777,6 +777,104 @@ with sync_playwright() as p:
     ok("param_light Tané shows its photo with nothing to fill in", "Tane_TH400.webp" in (pg.get_attribute("#prodImg","src") or "") and pg.input_value("#sub")=="Tané TH400 Hermetic" and pg.input_value("#famO")=="" and pg.input_value("#subO")=="" and pg.query_selector("#ser") is None and pg.query_selector("#ord") is None and pg.query_selector("#file") is None and pg.query_selector("#dos") is None and pg.query_selector("#save") is None and pg.query_selector("#err") is None)
     pg.click("#seg button[data-l=nl]")
     ok("param_light switches back to Dutch", "Submodel" in pg.inner_text("#subLbl") and "Kantoor" in pg.inner_text("#office"))
+    # iPhone header: logo and buttons must not overlap. WebKit when it launches.
+    import os
+    os.makedirs("/opt/cursor/artifacts", exist_ok=True)
+    LIGHT_URL="http://127.0.0.1:8765/light/index.html"
+    IOS_UA="Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
+    FORM="localStorage.setItem('esc_state', JSON.stringify({lang:'nl',tech:{first:'Jan',last:'P'},line:'ESC',screen:'form'}));"
+    def header_info(pg):
+        return pg.evaluate("""() => {
+          function vis(e){
+            if(!e) return false;
+            var s=getComputedStyle(e);
+            if(s.display==='none'||s.visibility==='hidden') return false;
+            var r=e.getBoundingClientRect();
+            return r.width>1 && r.height>1;
+          }
+          var headers=[].filter.call(document.querySelectorAll('header'), vis);
+          var h=headers[0];
+          if(!h) return null;
+          var logo=h.querySelector('.brand');
+          if(!vis(logo)) return null;
+          var lr=logo.getBoundingClientRect();
+          var buttons=[].filter.call(h.querySelectorAll('button'), vis);
+          var hits=buttons.filter(function(b){
+            var r=b.getBoundingClientRect();
+            return !(lr.right<=r.left+0.5||r.right<=lr.left+0.5||lr.bottom<=r.top+0.5||r.bottom<=lr.top+0.5);
+          }).map(function(b){ return b.id || (b.textContent||'').trim(); });
+          var below=buttons.every(function(b){ return b.getBoundingClientRect().top+0.5>=lr.bottom; });
+          var title=h.querySelector('#title');
+          var bf=logo.querySelector('.bf'), bm=logo.querySelector('.bm');
+          var meta=document.querySelector('meta[name=viewport]');
+          return {
+            n:buttons.length, hits:hits, below:below,
+            titleOk:!title || !vis(title) || title.getBoundingClientRect().top+0.5>=lr.bottom,
+            logo:{left:lr.left,bottom:lr.bottom},
+            headerLeft:h.getBoundingClientRect().left,
+            headerBottom:h.getBoundingClientRect().bottom,
+            full:!!(bf && getComputedStyle(bf).display!=='none'),
+            mark:!!(bm && getComputedStyle(bm).display!=='none'),
+            padTop:getComputedStyle(document.body).paddingTop,
+            fit:!!(meta && meta.content.indexOf('viewport-fit=cover')>=0)
+          };
+        }""")
+    def shoot(pg, name):
+        d=header_info(pg)
+        if not d: return
+        vp=pg.viewport_size
+        pg.screenshot(path="/opt/cursor/artifacts/"+name, clip={"x":0,"y":0,"width":vp["width"],"height":min(vp["height"], int(d["headerBottom"]+16))})
+    def open_header(browser, kind, viewport, engine):
+        ctx=browser.new_context(service_workers="block", viewport=viewport, user_agent=IOS_UA, device_scale_factor=2)
+        pg=ctx.new_page()
+        if kind in ("app","light"):
+            pg.add_init_script(GATE_JS)
+        if kind=="app":
+            pg.add_init_script(FORM)
+            pg.add_init_script("sessionStorage.setItem('mockcfg','{}');sessionStorage.setItem('perm','granted');sessionStorage.setItem('dirPicked','1');")
+            pg.add_init_script(path="/workspace/esctest/mock.js")
+            pg.goto(URL); pg.wait_for_selector("#set:not([hidden])"); pg.wait_for_selector("#lock:not([hidden])")
+        elif kind=="light":
+            pg.goto(LIGHT_URL); pg.wait_for_selector("#lock:not([hidden])")
+        elif kind=="gate":
+            pg.goto(URL); pg.wait_for_selector("#gateOpen")
+        else:
+            pg.goto(LIGHT_URL); pg.wait_for_selector("#gateOpen")
+        return ctx, pg
+    def check_header(browser, engine, kind, viewport, phone=True, shot=None):
+        ctx, pg = open_header(browser, kind, viewport, engine)
+        d=header_info(pg)
+        w,h=viewport["width"], viewport["height"]
+        label="%s %s %dx%d %s"%(engine, kind, w, h, "phone" if phone else "desktop")
+        good=bool(d) and d["hits"]==[] and d["n"]>=1 and (d["below"] if phone else not d["below"])
+        if phone:
+            good=good and d["full"] and not d["mark"] and d["titleOk"] and d["logo"]["left"]<=d["headerLeft"]+12
+        detail="" if good or not d else " hits=%s n=%s below=%s full=%s mark=%s title=%s"%(d["hits"], d["n"], d["below"], d["full"], d["mark"], d["titleOk"])
+        ok(label+" header"+detail, good)
+        if shot: shoot(pg, shot)
+        ctx.close()
+    phones=[(375,667),(390,844),(430,932)]
+    engines=[("chromium", b)]
+    try:
+        wb=p.webkit.launch(headless=True)
+        engines.append(("webkit", wb))
+    except Exception as ex:
+        ok("webkit available", False)
+        print("webkit skipped:", ex)
+        wb=None
+    for engine, browser in engines:
+        for w,h in phones:
+            for kind in ("gate","app","lightgate","light"):
+                shot=None
+                if engine=="webkit" and (w,h)==(390,844):
+                    shot={"gate":"paramtool_iphone_gate.png","app":"paramtool_iphone_header.png","lightgate":"light_iphone_gate.png","light":"light_iphone_header.png"}[kind]
+                check_header(browser, engine, kind, {"width":w,"height":h}, True, shot)
+        check_header(browser, engine, "app", {"width":1280,"height":800}, False)
+    if wb: wb.close()
+    ctx, pg = open_header(b, "app", {"width":390,"height":844}, "chromium")
+    d=header_info(pg)
+    ok("phone page uses the safe-area viewport", d and d["fit"] and str(d["padTop"]).startswith("14"))
+    ctx.close()
     ctx.close(); b.close()
 srv.shutdown()
 print("%d/%d passed"%(sum(c for _,c in res),len(res))); sys.exit(0 if all(c for _,c in res) else 1)

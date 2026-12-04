@@ -124,6 +124,20 @@ header.bt #title{font-size:22px}
 header.bt2 #title{font-size:19px}
 header.bt3 #title{font-size:17px}
 @media (max-width:359px){header,.hl{gap:6px}header .brand{height:30px;padding:0 5px;border-radius:9px}header .brand .bf{display:none}header .brand .bm{display:block;width:20px}header .seg button{padding:8px 11px}}
+/* Phones: logo alone on the first row, every header button on the next rows. The full word mark stays while that row is wide enough; under 360px the red symbol is used. */
+@media (max-width:600px){
+  header{flex-wrap:wrap;align-items:flex-start;row-gap:10px}
+  header .hl{flex:1 0 100%;flex-direction:column;align-items:flex-start}
+  header .hr{flex:1 0 100%;flex-wrap:wrap;justify-content:flex-start;row-gap:8px;min-width:0}
+  header.bc .brand{padding:0 10px;height:34px}
+  header.bc .brand .bf{display:block}
+  header.bc .brand .bm{display:none}
+}
+@media (max-width:359px){
+  header.bc .brand{height:30px;padding:0 5px}
+  header.bc .brand .bf{display:none}
+  header.bc .brand .bm{display:block;width:20px}
+}
 /* ---- ESC_tool additions (desktop first, responsive) ---- */
 .app{max-width:1000px}
 .set,.lock{flex:none;height:40px;border-radius:20px;border:2px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:#fff;font-size:18px;padding:0 10px;cursor:pointer}
